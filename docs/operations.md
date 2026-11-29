@@ -802,6 +802,16 @@ the host may bind an address it does not have yet
 (`net.ipv4.ip_nonlocal_bind = 1` in a file under `/etc/sysctl.d/`). The package
 does not set it, because the stack's containers rely on the host helper instead.
 
+A reboot without a LAN address was tested on 2026-11-29 with 1.42.2 from APT
+on Ubuntu 24.04 (systemd-networkd) and launch at boot enabled. The host
+started with its network cable unplugged. The network wait gave up after
+2 minutes, Docker and every stack container started, and the cable went in
+7 minutes later. The dashboard answered on its LAN address after DHCP
+returned, and nothing was done by hand. That host sets `ip_nonlocal_bind` for
+a program of its own, so its containers bound the missing address and never
+needed the host helper's recovery. That recovery is covered by tests but has
+not run on a real boot yet.
+
 The router can also hand the host a different LAN address after a power cut, or
 a laptop can join another network. Docker cannot bind the old address again, so
 recreating Tor alone does not help. With `dashboard.bind_ip` set to `auto`, the

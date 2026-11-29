@@ -69,6 +69,9 @@ All notable changes to this project are documented here. Format follows
   conditions (online, initial validation done, scanned height within two blocks
   of the node) and assert the balance total, and `docs/releasing.md` describes
   this as a pre-release check against a funded watch wallet.
+- `docs/operations.md` records a reboot test without a LAN address at start
+  (1.42.2 from APT on Ubuntu 24.04): every container started, and the
+  dashboard answered after DHCP returned, with nothing done by hand.
 
 ### Fixed
 
