@@ -26,4 +26,8 @@ regexes = [
   '''bc1qazcm763858nkj2dj986etajv6wquslv8uxwczt''',
   '''bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu''',
   '''zpub6rFR7y4Q2AijBEqTUquhVz398htDFrtymD9xYYfG1m4wAcvPhXNfE3EfH1r1ADqtfSdVCToUG868RvUUkgDKf31mGDtKsAYz2oz2AGutZYs''',
+  # Public keys: the secp256k1 generator point G and the genesis block's coinbase key.
+  '''0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798''',
+  '''0479be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798483ada7726a3c4655da4fbfc0e1108a8fd17b448a68554199c47d08ffb10d4b8''',
+  '''04678afdb0fe5548271967f1a67130b7105cd6a828e03909a67962e0ea1f61deb649f6bc3f4cef38c4f35504e51ec112de5c384df7ba0b8d578a4c702b6bf11d5f''',
 ]

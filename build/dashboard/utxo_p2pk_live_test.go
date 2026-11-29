@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"maps"
 	"os/exec"
@@ -129,13 +130,27 @@ func TestUtxoP2PKRegtestLive(t *testing.T) {
 	}
 	check("after following from genesis", followed)
 
-	var coinbase struct {
-		Tx []string `json:"tx"`
+	spendable := ""
+	for h := 1; h <= 3 && spendable == ""; h++ {
+		var coinbase struct {
+			Tx []string `json:"tx"`
+		}
+		if err := json.Unmarshal(n.do("getblock", n.str("getblockhash", h)), &coinbase); err != nil || len(coinbase.Tx) == 0 {
+			t.Fatalf("getblock: %v", err)
+		}
+		// The wallet's coin selection for the sends above may already have spent this coinbase.
+		var out json.RawMessage
+		err := n.rpc.call(context.Background(), "gettxout", []any{coinbase.Tx[0], 0}, &out)
+		if err == nil {
+			spendable = coinbase.Tx[0]
+		} else if !errors.As(err, new(rpcNoResultError)) {
+			t.Fatalf("gettxout: %v", err)
+		}
 	}
-	if err := json.Unmarshal(n.do("getblock", n.str("getblockhash", 1)), &coinbase); err != nil || len(coinbase.Tx) == 0 {
-		t.Fatalf("getblock: %v", err)
+	if spendable == "" {
+		t.Fatal("no unspent P2PK coinbase in blocks 1-3")
 	}
-	raw := n.str("createrawtransaction", []any{map[string]any{"txid": coinbase.Tx[0], "vout": 0}}, []any{map[string]any{addrC[0]: "49.999"}})
+	raw := n.str("createrawtransaction", []any{map[string]any{"txid": spendable, "vout": 0}}, []any{map[string]any{addrC[0]: "49.999"}})
 	var signed struct {
 		Hex      string `json:"hex"`
 		Complete bool   `json:"complete"`
