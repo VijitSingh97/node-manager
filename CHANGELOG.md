@@ -71,7 +71,8 @@ All notable changes to this project are documented here. Format follows
   this as a pre-release check against a funded watch wallet.
 - `docs/operations.md` records a reboot test without a LAN address at start
   (1.42.2 from APT on Ubuntu 24.04): every container started, and the
-  dashboard answered after DHCP returned, with nothing done by hand.
+  dashboard answered after DHCP returned, with nothing done by hand. A forced
+  failed start of Tor on the same host was recreated by the host helper.
 
 ### Fixed
 
