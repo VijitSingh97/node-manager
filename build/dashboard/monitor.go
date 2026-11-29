@@ -25,6 +25,8 @@ const (
 	eventLogCap          = 1_000_000
 	// Monero and Tari report syncing for a moment on new blocks, so only a sustained relapse re-announces sync.
 	resyncAlertTicks = 10
+	// shortcut: a hung node whose container still runs pages after 10 minutes, not 3; add a node liveness signal if that is too slow.
+	busyNodeDownAfterTicks = 10
 )
 
 var (
@@ -35,6 +37,8 @@ var (
 type monitorState struct {
 	fails         int
 	downAlerted   bool
+	downLogged    bool
+	answeredAt    time.Time
 	chainKnown    bool
 	ibd           bool
 	ibdTicks      int
@@ -60,6 +64,7 @@ type persistedMonitorState struct {
 type persistedNodeState struct {
 	Fails        int     `json:"fails"`
 	DownAlerted  bool    `json:"down_alerted"`
+	DownLogged   bool    `json:"down_logged,omitempty"`
 	ChainKnown   bool    `json:"chain_known"`
 	IBD          bool    `json:"initial_block_download"`
 	IBDTicks     int     `json:"ibd_ticks,omitempty"`
@@ -104,6 +109,7 @@ type Monitor struct {
 	extraEnabled   map[string]bool
 	transitioning  func(string) bool
 	restarting     func(string) bool
+	nodeUpSince    func(string) time.Time
 	healthTicks    int
 	healthPingDue  int
 
@@ -325,7 +331,7 @@ func (m *Monitor) tickConfiguredNodes(ctx context.Context, infos map[string]map[
 			continue
 		}
 		activeCount++
-		healthy, hasIBD, ibd := m.tickNode(ctx, state, nodeDisplayName(id), m.nodeDataDir(id), alertNewBlockFor(settings, id), info)
+		healthy, hasIBD, ibd := m.tickNode(ctx, state, id, m.nodeDataDir(id), alertNewBlockFor(settings, id), info)
 		anySynced = anySynced || (healthy && hasIBD && !ibd)
 	}
 	if activeCount == 0 {
@@ -343,7 +349,8 @@ func (m *Monitor) tickConfiguredNodes(ctx context.Context, infos map[string]map[
 	}
 }
 
-func (m *Monitor) tickNode(ctx context.Context, state *monitorState, chain, dataDir string, alertNewBlock bool, info map[string]any) (bool, bool, bool) {
+func (m *Monitor) tickNode(ctx context.Context, state *monitorState, id, dataDir string, alertNewBlock bool, info map[string]any) (bool, bool, bool) {
+	chain := nodeDisplayName(id)
 	settings := m.notificationSettings()
 	downAfterMinutes := settings.NodeDownAfterMinutes
 	if downAfterMinutes < 1 {
@@ -356,6 +363,7 @@ func (m *Monitor) tickNode(ctx context.Context, state *monitorState, chain, data
 	healthy := info != nil
 	ibd, hasIBD := false, false
 	if healthy {
+		state.answeredAt = m.now()
 		ibd, hasIBD = info["initialblockdownload"].(bool)
 		if state.ibd && hasIBD && !ibd && (!state.synced || state.ibdTicks >= resyncAlertTicks) {
 			state.syncPending = true
@@ -369,9 +377,13 @@ func (m *Monitor) tickNode(ctx context.Context, state *monitorState, chain, data
 				state.ibdTicks, state.synced = 0, true
 			}
 		}
-		if state.downAlerted && hasIBD && !ibd {
-			if m.sendOperationalAlert(ctx, settings.AlertNodeRecovered, chainAlert(chain, "🟢 node recovered — RPC is answering again")) {
-				state.downAlerted = false
+		if state.downLogged && hasIBD && !ibd {
+			recovered := chainAlert(chain, "🟢 node recovered — RPC is answering again")
+			if !state.downAlerted {
+				m.logEvent(recovered)
+				state.downLogged = false
+			} else if m.sendOperationalAlert(ctx, settings.AlertNodeRecovered, recovered) {
+				state.downAlerted, state.downLogged = false, false
 			}
 		}
 		state.fails = 0
@@ -410,9 +422,20 @@ func (m *Monitor) tickNode(ctx context.Context, state *monitorState, chain, data
 		}
 	} else {
 		state.fails++
+		limit := downAfterMinutes
+		if m.nodeUpSince != nil {
+			if up := m.nodeUpSince(id); !up.IsZero() && up.Before(state.answeredAt.Truncate(time.Second)) {
+				limit = max(limit, busyNodeDownAfterTicks)
+			}
+		}
 		if state.fails >= downAfterMinutes && !state.downAlerted && state.chainKnown && !state.ibd {
-			message := fmt.Sprintf("🔴 node down — RPC unreachable for %d minutes", downAfterMinutes)
-			state.downAlerted = m.sendOperationalAlert(ctx, settings.AlertNodeDown, chainAlert(chain, message))
+			if state.fails >= limit {
+				message := fmt.Sprintf("🔴 node down — RPC unreachable for %d minutes", limit)
+				state.downAlerted, state.downLogged = m.sendOperationalAlert(ctx, settings.AlertNodeDown, chainAlert(chain, message)), true
+			} else if !state.downLogged {
+				m.logEvent(chainAlert(chain, fmt.Sprintf("🟡 node busy — RPC unanswered for %d minutes while its container runs; node-down alert at %d minutes", downAfterMinutes, limit)))
+				state.downLogged = true
+			}
 		}
 	}
 	return healthy, hasIBD, ibd

@@ -64,6 +64,7 @@ var (
 	}()
 	monitorEventKinds = []struct{ phrase, category, severity string }{
 		{"🔴 node down", "node", "error"},
+		{"🟡 node busy", "node", "warning"},
 		{"🟢 node recovered", "node", "info"},
 		{"🚀 monitor online", "node", "info"},
 		{"✅ initial sync complete", "chain", "info"},

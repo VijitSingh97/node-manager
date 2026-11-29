@@ -327,6 +327,18 @@ func (a *app) hostStats() *hostStatsFile {
 	return &stats
 }
 
+func (a *app) nodeUpSince(id string) time.Time {
+	stats := a.hostStats()
+	if stats == nil || !stats.Running[id] {
+		return time.Time{}
+	}
+	started := time.Unix(stats.Nodes[id].StartedAt, 0)
+	if stats.Nodes[id].StartedAt <= 0 || started.After(time.Now()) {
+		return time.Time{}
+	}
+	return started
+}
+
 func (a *app) hostNodeUsage(id string) hostStatsUsage {
 	if stats := a.hostStats(); stats != nil {
 		return stats.Nodes[id]

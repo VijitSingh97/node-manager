@@ -69,8 +69,8 @@ read alerts but never change anything.
 | Alert (Settings name) | When it fires |
 |---|---|
 | 🚀 **Monitor online** (Monitor starts) | The dashboard started with an already-synced node — confirms the bot works after setup. |
-| 🔴 **Node down** (Node offline) | One configured node's RPC is unreachable for 3 consecutive minutes. |
-| 🟢 **Node recovered** (Node recovered) | That node's RPC answers again after a down alert. |
+| 🔴 **Node down** (Node offline) | One configured node's RPC is unreachable for 3 consecutive minutes. When the host saw the node's container running since before its last answer, the node counts as busy: the alert waits until 10 minutes, and the event log records `🟡 node busy` at 3 minutes instead. A stopped or restarted container, or no fresh host view, still alerts at 3 minutes. |
+| 🟢 **Node recovered** (Node recovered) | That node's RPC answers again after a down alert. After a busy line, or a down alert that never reached Telegram, only the event log records the recovery. |
 | ✅ **Initial sync complete** (Sync complete) | A node's initial sync finished. A stale tip (no new block for 2 hours, or 30 minutes for Monero and Tari) does not send sync alerts. |
 | 💾 **Disk low** (Low disk) | A node's data volume has less than 50 GiB free by default (Low disk threshold (free GiB) in Settings). Re-arms if space is freed. |
 | 🆕 **Update available** (Dashboard update) | A new stack release exists (checked daily, over Tor). Also a dashboard badge. Informational only; update manually through APT, Homebrew, or [GitHub](operations.md#upgrading). |
@@ -146,7 +146,7 @@ node-recovered or low-disk alert is retried on every monitor check until it
 goes through, and `Host:` events are sent once Tor is back if they are less
 than 6 hours old. A node that goes down and comes back entirely within the Tor
 outage sends no Telegram alert at all; `./stack events` records the down
-alert but not the recovery.
+alert and the recovery.
 
 ### 1. Create a check
 
