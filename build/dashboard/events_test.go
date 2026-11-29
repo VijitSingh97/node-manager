@@ -47,6 +47,17 @@ func eventTexts(events []dashboardEvent) []string {
 	return texts
 }
 
+func TestHostEventKindBindAddress(t *testing.T) {
+	for text, want := range map[string][2]string{
+		"dashboard.bind_ip 192.168.1.20 is not on this host; the dashboard and LAN listeners on it cannot be reached there until the address returns or dashboard.bind_ip changes.": {"host", "error"},
+		"dashboard.bind_ip 192.168.1.20 is back on this host.": {"host", "info"},
+	} {
+		if category, severity := hostEventKind(text); category != want[0] || severity != want[1] {
+			t.Errorf("hostEventKind(%q) = %s/%s, want %s/%s", text, category, severity, want[0], want[1])
+		}
+	}
+}
+
 func TestEventsAPIClassifiesFiltersAndPages(t *testing.T) {
 	a, handler := testApp(t, &rpcFixture{}, "")
 	writeEventsLog(t, a,

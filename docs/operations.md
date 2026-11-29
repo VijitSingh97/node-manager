@@ -31,7 +31,7 @@ past that the dashboard drops the oldest half.
 |---|---|
 | Nodes | Node down and recovered, monitor online, activate and deactivate results, installs, deletions and data moves, and nodes that fail to start or that the host stopped |
 | Sync and blocks | Initial sync complete, and new blocks when that node's block alert is on |
-| Host | Thermal throttle and release, low disk, Tor watchdog steps, and dashboard or LAN listener address moves |
+| Host | Thermal throttle and release, low disk, Tor watchdog steps, dashboard or LAN listener address moves, and a fixed dashboard address leaving and coming back |
 | Settings | Saved settings (the names of the changed fields, never their values), LAN port changes, launch at boot, the Tor network switches, and a new configuration applied with the nodes it restarted |
 | Sign-in and credentials | Browser sign-ins with the client address, sign-outs, dashboard password changes, and RPC credential reveals and resets |
 | Balance index | Turned on or off, seed started, finished, cancelled or failed, and verify results |
