@@ -400,10 +400,19 @@ grep -vF '[-q][-s][--noproxy][][--proto][=https][--max-time][20][--socks5-hostna
 grep -qF '[https://cloudflare-dns.com/dns-query?name=seed2.example&type=A]' "$doh_dir/log" || fail "seed lookup used an unexpected resolver"
 [ -e "$doh_dir/kept/.seed-lookup-done" ] || fail "a successful seed lookup was not recorded"
 : >"$doh_dir/log"
+echo peers >"$doh_dir/kept/peers.dat"
 again_conf=$(doh_conf "$doh_dir/kept" DOH_ANSWER="$(answer 1.2.3.4)")
 [ -s "$doh_dir/log" ] && fail "Dogecoin looked up seed peers again after a successful lookup"
 echo "$again_conf" | grep -q '^dnsseed=0$' || fail "a later start re-enabled the dead seeders"
 echo "$again_conf" | grep -q '^addnode=' && fail "a later start added seed peers without a lookup"
+rm "$doh_dir/kept/peers.dat"
+: >"$doh_dir/log"
+restored_conf=$(doh_conf "$doh_dir/kept" DOH_ANSWER="$(answer 1.2.3.4)")
+[ -s "$doh_dir/log" ] || fail "Dogecoin skipped its seed lookup on a data dir without peers.dat"
+echo "$restored_conf" | grep -qx 'addnode=1.2.3.4:22556' || fail "a data dir without peers.dat started with no seed peers"
+: >"$doh_dir/kept/peers.dat"
+doh_conf "$doh_dir/kept" DOH_FAIL=1 DOH_ANSWER= >/dev/null
+[ -e "$doh_dir/kept/.seed-lookup-done" ] && fail "a failed lookup on an empty peers.dat kept the marker, so it would never be retried"
 : >"$doh_dir/log"
 failed_conf=$(doh_conf "$doh_dir/failed" DOH_FAIL=1 DOH_ANSWER=)
 echo "$failed_conf" | grep -q '^dnsseed=0$' || fail "a failed seed lookup re-enabled the dead seeders"
