@@ -30,7 +30,7 @@ All notable changes to this project are documented here. Format follows
   P2PK addresses rise after the rebuild. The card says when an automatic rebuild
   cannot start. Run `utxo-seed` to choose the time. Rolling back to an older
   release makes the rebuilt index invalid, and it seeds again. Not yet measured
-  on the reference host, which was frozen. On a pruned Bitcoin node the block
+  on the reference host. On a pruned Bitcoin node the block
   update now counts a new P2PK payment to a watched address, which Core reports
   without an address.
 
