@@ -308,7 +308,7 @@ printf '%s' "$out" | grep -q 'sudo apt install --only-upgrade node-manager' || f
 [ ! -e "$log" ] || fail "package upgrade invoked Docker"
 
 : >"$log"
-init_out=$(BITCOIN_STACK_DEFAULT_BIND_IP=192.168.1.116 FAKE_IMAGES_MISSING=1 "$wrapper" init)
+init_out=$(BITCOIN_STACK_DEFAULT_BIND_IP=192.168.1.116 FAKE_IMAGES_MISSING=1 "$wrapper" init 2>&1)
 [ "$(jq -r '.bitcoin.enabled' "$config_dir/config.json")" = true ] || fail "package init did not default to Bitcoin"
 [ "$(jq -r '.bitcoin.resource_profile' "$config_dir/config.json")" = compact ] || fail "package init did not select the compact Bitcoin profile"
 [ "$(jq -r '.bitcoin.utxo_index' "$config_dir/config.json")" = true ] || fail "package init did not turn on the balance index for the pruned Bitcoin node"
@@ -319,8 +319,10 @@ dashboard_password=$(jq -r '.dashboard.password' "$config_dir/config.json")
 [ "$(jq -r '.dashboard.launch_at_boot' "$config_dir/config.json")" = false ] || fail "package init enabled launch at boot"
 [ "$(jq -r '.bitcoin.data_dir // empty' "$config_dir/config.json")" = "" ] || fail "package init stored the default FHS data path"
 jq -e '(.bitcoin | has("node_password") | not)' "$config_dir/config.json" >/dev/null || fail "package init stored generated credentials in config"
-printf '%s' "$init_out" | grep -q "Dashboard — username: admin  password: $dashboard_password" || fail "package init did not print its generated dashboard credential"
-printf '%s' "$init_out" | grep -q 'Bitcoin RPC — username: admin  password:' || fail "package init did not print the Bitcoin credentials"
+printf '%s\n' "$init_out" >"$tmp/package-init.log"
+grep -Fq "the generated password is dashboard.password in $config_dir/config.json" "$tmp/package-init.log" || fail "package init did not say where its generated dashboard password is"
+grep -q 'Bitcoin RPC — Show password' "$tmp/package-init.log" || fail "package init did not say where the Bitcoin credentials are"
+assert_no_secrets "$tmp/package-init.log" "$config_dir/config.json" "$state_dir/.env" "package init"
 printf '%s' "$init_out" | grep -q 'Monero RPC' && fail "package init printed credentials for an unselected node"
 printf '%s' "$init_out" | grep -qE 'Dashboard password \(|Nodes to run \(|data directory \[|Download missing containers' && fail "package init still prompts for setup answers"
 grep -q -- 'compose .* pull' "$log" || fail "package init did not pull missing images"

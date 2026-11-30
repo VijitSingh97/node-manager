@@ -122,7 +122,8 @@ Package installation does not start services or prompt. Run
 `./stack init` for source. A fresh setup starts Bitcoin only, downloads missing
 images, uses default data directories, and leaves node LAN interfaces closed.
 The dashboard gets one generated 32-character password on a new install,
-chooses a private LAN address automatically, and prints its URL and login once.
+chooses a private LAN address automatically, and prints its URL and where the
+password is saved, never the password itself.
 Use it on a trusted LAN. Configuration rejects missing or empty dashboard
 passwords before applying changes.
 

@@ -2,7 +2,8 @@
 
 Run `./stack init` for the default installation. It creates private
 `config.json`, starts Bitcoin only, chooses a private LAN address, and generates
-a dashboard password shown once. Later starts use `./stack up` and your saved
+a dashboard password saved as `dashboard.password` in that file; `init` never
+prints it. Later starts use `./stack up` and your saved
 login. `configure.sh` renders configuration into a gitignored `.env` for Docker
 Compose; both files are kept private with mode `600`.
 
@@ -58,8 +59,9 @@ available in the dashboard.
 Installation never runs setup. Run `./stack init` for source,
 `node-manager init` for Homebrew, or `sudo node-manager init` for APT. This
 noninteractive command downloads missing images and starts the default stack,
-or preserves and starts a configuration you created beforehand. Save printed
-node credentials in a password manager. Set the required dashboard password
+or preserves and starts a configuration you created beforehand. It never prints
+a password: reveal node credentials in each tower's settings and save them in a
+password manager. Set the required dashboard password
 before applying a hand-written configuration. Use global Settings to install another
 node or enable launch at boot/login on APT and
 Homebrew installations.
@@ -270,7 +272,7 @@ shows the overridable settings with their defaults:
 | `zcash.address_index` | `false`; `true` for a Zcash node installed from the dashboard | Runs Zakura with `checkpoint_sync = false` so transparent addresses can be watched. A missing key stays `false`, and an upgrade never changes it. Turning it on later needs a fresh `zcash.data_dir` and a full resync; refused on an existing checkpoint-pruned database. See [watch-only](watch-only.md). |
 | `zcash.rpc_expose`, `rpc_bind_ip`, `rpc_port` | `false`, `""`, `8232` | Optional authenticated read-only dashboard proxy. Native cookie-authenticated Zakura RPC stays internal and is never published. |
 | `litecoin.node_password`, `dogecoin.node_password`, `bitcoincash.node_password`, `zcash.node_password` | auto-generated | Separate RPC or proxy passwords. LAN exposure requires at least 24 letters or numbers. |
-| `dashboard.password` | generated on new `init` | Required dashboard password, 12–128 letters or numbers. New installs generate one 32-character value, persist it in mode-600 `config.json`, and print it once during `init`; configure rejects missing or empty values. Existing saved dashboard hashes remain authoritative until deliberately recovered; see [Operations](operations.md#dashboard-and-node-credentials). |
+| `dashboard.password` | generated on new `init` | Required dashboard password, 12–128 letters or numbers. New installs generate one 32-character value, persist it in mode-600 `config.json`, and `init` prints that file's path, not the value; configure rejects missing or empty values. Existing saved dashboard hashes remain authoritative until deliberately recovered; see [Operations](operations.md#dashboard-and-node-credentials). |
 | `dashboard.public_url` | `""` | Optional exact HTTPS origin for a host-managed reverse proxy, with no path, query, fragment, or credentials. When set, `dashboard.password` must be 12–128 letters or numbers and `dashboard.bind_ip` must be `127.0.0.1` or `::1`. This does not configure TLS, ACME, VPN, or the host firewall; see [Public VPS access with Caddy](notifications.md#public-vps-access-with-caddy). |
 | `dashboard.onion` | `false` | `true` publishes the dashboard as a Tor onion service. It cannot be combined with `dashboard.public_url` — see [Notifications & Remote Access](notifications.md#dashboard-over-tor). |
 | `dashboard.bind_ip` | `auto` | Select the default network interface's RFC1918 IPv4 address each time configuration is rendered, falling back to `127.0.0.1` when no supported private interface is available. When that address later disappears, the host helper moves the dashboard to the new one. LAN listeners on the old address follow only within the same subnet and are paused otherwise; see [Self-healing](operations.md#self-healing-a-deliberate-non-feature). Set loopback for access only from this machine, or an explicit private host address. Public and wildcard binds are rejected; `::1` is accepted only with `dashboard.public_url`. |

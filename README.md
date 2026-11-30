@@ -141,11 +141,12 @@ removal.
 
 ## First login
 
-`init` prints the dashboard URL and a generated 32-character password, once. The
-username is `admin`. The dashboard listens on port `80` (APT) or `8080`
-(Homebrew), on a private LAN address chosen at setup, or on localhost if none
-exists. If you missed the password and never changed it, read `dashboard.password` from
-`/etc/node-manager/config.json` (APT) or the path in the
+`init` prints the dashboard URL and the file that holds a generated 32-character
+password; it never prints a password. The username is `admin`. The dashboard
+listens on port `80` (APT) or `8080` (Homebrew), on a private LAN address chosen
+at setup, or on localhost if none exists. Until you change it, the password is
+`dashboard.password` in `/etc/node-manager/config.json` (APT, read it with
+`sudo jq -r .dashboard.password /etc/node-manager/config.json`) or the path in the
 [Homebrew guide](docs/homebrew.md). See
 [Operations](docs/operations.md#dashboard-and-node-credentials).
 

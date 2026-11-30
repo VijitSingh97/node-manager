@@ -5,6 +5,15 @@ All notable changes to this project are documented here. Format follows
 [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
+### Security
+
+- <a id="init-hides-passwords"></a>`init` no longer prints passwords (issue 519).
+  It printed every node RPC password, including ones supplied in `config.json`,
+  and a new install's dashboard password, even when its output went to a log
+  file. It now names the nodes with RPC logins, points to each tower's **Show
+  password** and the private `.env`, and says the generated dashboard password
+  is `dashboard.password` in `config.json`. Rotate any password that an earlier
+  `init` wrote to a log or transcript.
 
 ### Fixed
 

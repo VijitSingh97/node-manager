@@ -1024,7 +1024,8 @@ EOF
 env_get() { sed -n "s/^$1=//p" "$env_file" 2>/dev/null || true; }
 
 print_selected_credentials() {
-  echo "Generated credentials:"
+  local rpc_nodes=
+  echo "Credentials (passwords are never printed):"
   echo "  Dashboard password — use the saved login; reset offline if it is unavailable"
   for node in bitcoin monero litecoin dogecoin bitcoincash zcash; do
     upper=$(printf '%s' "$node" | tr '[:lower:]' '[:upper:]')
@@ -1038,8 +1039,9 @@ print_selected_credentials() {
       bitcoincash) label="Bitcoin Cash" ;;
       zcash) label=Zcash ;;
     esac
-    echo "  $label RPC — username: $(env_get "${upper}_RPC_USER")  password: $(env_get "${upper}_RPC_PASSWORD")"
+    rpc_nodes="${rpc_nodes:+$rpc_nodes, }$label"
   done
+  [ -z "$rpc_nodes" ] || echo "  $rpc_nodes RPC — Show password in the tower's settings, or read $env_file"
   if [ "$(env_get TARI_ENABLED)" = 1 ]; then
     echo "  Tari gRPC — no password; keep LAN exposure on a trusted network"
   fi
@@ -1146,7 +1148,7 @@ init() {
     replace_config "$config_source"
     rm -f "$config_source"
     echo "Created a Bitcoin-only pruned configuration."
-    echo "Dashboard — username: admin  password: $dashboard_password"
+    echo "Dashboard — username: admin; the generated password is dashboard.password in $config_file"
   else
     echo "Using the existing config.json."
   fi
