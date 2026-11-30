@@ -603,6 +603,59 @@ func TestOperationalAlertsRetryUntilDelivered(t *testing.T) {
 	}
 }
 
+func TestOperationalAlertsLoggedOnceWhileTelegramFails(t *testing.T) {
+	var messages []string
+	failing := true
+	m := configuredMonitor(t, func(r *http.Request) (*http.Response, error) {
+		if failing {
+			return nil, errors.New("tor down")
+		}
+		var payload struct {
+			Text string `json:"text"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
+			t.Fatal(err)
+		}
+		messages = append(messages, payload.Text)
+		return response(http.StatusOK, `{"ok":true}`), nil
+	})
+	countDown := func() int {
+		events, err := os.ReadFile(m.eventsLog)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return strings.Count(string(events), "Bitcoin: 🔴 node down")
+	}
+	synced := map[string]any{"initialblockdownload": false, "blocks": float64(100)}
+	m.tickBitcoin(t.Context(), synced)
+	for range 8 {
+		m.tickBitcoin(t.Context(), nil)
+	}
+	if got := countDown(); got != 1 || m.state.downAlerted {
+		t.Fatalf("failed node-down sends logged %d times, downAlerted %v", got, m.state.downAlerted)
+	}
+	failing = false
+	m.tickBitcoin(t.Context(), nil)
+	m.tickBitcoin(t.Context(), nil)
+	if got := countDown(); got != 1 || len(messages) != 1 || !m.state.downAlerted {
+		t.Fatalf("delivered node down: logged %d, messages %q, downAlerted %v", got, messages, m.state.downAlerted)
+	}
+
+	m.tickBitcoin(t.Context(), synced)
+	failing = true
+	for range 4 {
+		m.tickBitcoin(t.Context(), nil)
+	}
+	m.tickBitcoin(t.Context(), synced)
+	failing = false
+	for range 3 {
+		m.tickBitcoin(t.Context(), nil)
+	}
+	if got := countDown(); got != 3 {
+		t.Fatalf("a node down after an undelivered one was logged %d times in all, want 3", got)
+	}
+}
+
 func TestSyncAndNewBlockAlertsRetryUntilDelivered(t *testing.T) {
 	for _, test := range []struct {
 		name  string
@@ -1690,6 +1743,63 @@ func TestForwardHostEventsRetriesFailedSends(t *testing.T) {
 	m.forwardHostEvents(t.Context())
 	if len(messages) != 1 || !strings.Contains(messages[0], "capped monero at 1.00 CPUs") {
 		t.Fatalf("failed send was not retried exactly once: %v", messages)
+	}
+}
+
+func TestForwardHostEventsLogsEachEventOnceWhileTelegramFails(t *testing.T) {
+	var messages []string
+	failing := true
+	m := configuredMonitor(t, func(r *http.Request) (*http.Response, error) {
+		if failing {
+			return nil, errors.New("tor down")
+		}
+		var payload struct {
+			Text string `json:"text"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
+			t.Fatal(err)
+		}
+		messages = append(messages, payload.Text)
+		return response(http.StatusOK, `{"ok":true}`), nil
+	})
+	m.now = func() time.Time { return time.Date(2026, 11, 29, 5, 30, 0, 0, time.UTC) }
+	appendLine := func(line string) {
+		f, err := os.OpenFile(m.eventsLog, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer f.Close()
+		if _, err := f.WriteString(line + "\n"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	tick := func() {
+		m.tickConfiguredNodes(t.Context(), nil)
+		m.forwardHostEvents(t.Context())
+	}
+	appendLine("2026-11-29T05:17:18Z Host: dashboard.bind_ip 192.168.1.20 is not on this host")
+	for range 5 {
+		tick()
+	}
+	appendLine("2026-11-29T05:23:50Z Host: dashboard.bind_ip 192.168.1.20 is back on this host.")
+	for range 3 {
+		tick()
+	}
+	failing = false
+	tick()
+	tick()
+	if len(messages) != 1 || !strings.Contains(messages[0], "is not on this host\n🔴 dashboard.bind_ip 192.168.1.20 is back") {
+		t.Fatalf("delivered = %q, want both events in one message", messages)
+	}
+	events, err := os.ReadFile(m.eventsLog)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Count(string(events), "🔴 dashboard.bind_ip 192.168.1.20 is not on this host") != 1 || strings.Count(string(events), "🔴 dashboard.bind_ip 192.168.1.20 is back") != 1 {
+		t.Fatalf("retries repeated forwarded events:\n%s", events)
+	}
+	if stat, err := os.Stat(m.eventsLog); err != nil || m.hostEventsOffset != stat.Size() {
+		t.Fatalf("offset %d did not advance past the delivered events", m.hostEventsOffset)
 	}
 }
 

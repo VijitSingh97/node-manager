@@ -507,7 +507,11 @@ check_bind_address() {
   setting=$(jq -r '.dashboard.bind_ip // ""' "$approved_config" 2>/dev/null) || setting=
   if [ "$setting" != auto ]; then
     case "$bound" in 127.*) rm -f "$bind_state"; return 0 ;; esac
-    if host_has_ipv4 "$bound"; then remember_bind_address "$bound"; return 0; fi
+    if host_has_ipv4 "$bound"; then
+      remember_bind_address "$bound"
+      [ "${pending:-}" != fixed ] || [ "${acted_on:-}" != "$bound" ] || host_event "dashboard.bind_ip $bound is back on this host." || true
+      return 0
+    fi
     old=$bound new=fixed
   else
     old=${last:-$bound} new=
@@ -528,7 +532,7 @@ check_bind_address() {
   [ $((now - since)) -ge 60 ] && [ "${acted_on:-}" != "$bound" ] || return 0
   if [ "$new" = fixed ]; then
     remember_bind_address "$old" "$new" "$since" "$bound"
-    host_event "dashboard.bind_ip $bound is not on this host; the dashboard and LAN listeners on it stay down until the address returns or dashboard.bind_ip changes." || true
+    host_event "dashboard.bind_ip $bound is not on this host; the dashboard and LAN listeners on it cannot be reached there until the address returns or dashboard.bind_ip changes." || true
     return 0
   fi
   tor_can_restart || { remember_bind_address "$old"; return 0; }

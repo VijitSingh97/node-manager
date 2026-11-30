@@ -88,7 +88,7 @@ func eventNode(text string) string {
 
 func hostEventKind(text string) (string, string) {
 	switch {
-	case strings.Contains(text, "thermal throttle released"), strings.HasPrefix(text, "Tor working again"), strings.HasPrefix(text, "Published LAN listeners again"):
+	case strings.Contains(text, "thermal throttle released"), strings.HasPrefix(text, "Tor working again"), strings.HasPrefix(text, "Published LAN listeners again"), strings.Contains(text, " is back on this host"):
 		return "host", "info"
 	case strings.Contains(text, "is not coming up"), strings.Contains(text, "failed to start"), strings.Contains(text, " install failed"), strings.Contains(text, " activation failed"):
 		return "node", "error"

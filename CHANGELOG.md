@@ -202,6 +202,19 @@ All notable changes to this project are documented here. Format follows
   for it (#485).
 - The family-chain balance index now logs `<chain> watch index: outcome=ok` with
   the height on each new block, and scan lines carry the height.
+- An alert that cannot reach Telegram is now written to the event log once,
+  not once a minute. The dashboard still retries node-down, node-recovered,
+  low-disk, sync-complete, new-block, update and forwarded host alerts every
+  tick until Telegram takes them, but it also logged every attempt: in a
+  reboot test without a network cable, `./stack events` showed one host
+  warning 9 times. Each alert is now logged when it is first tried. An alert
+  that misses a tick, such as the daily update notice, or one retried after a
+  dashboard restart, is logged once more.
+- When a fixed `dashboard.bind_ip` comes back after its "is not on this host"
+  warning, node-control now logs `dashboard.bind_ip <address> is back on this
+  host.`, shown as host info. The warning no longer says the dashboard and LAN
+  listeners on it stay down, which is not true on a host with
+  `net.ipv4.ip_nonlocal_bind = 1`; it says they cannot be reached there.
 
 ### Added
 

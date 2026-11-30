@@ -1624,6 +1624,11 @@ drift_nc 4120 "127.0.0.1 192.168.1.30" 192.168.1.30
 cmp -s "$config/config.json" "$tmp/drift-pending.json" || fail "a missing fixed address touched the config"
 drift_nc 4130 "127.0.0.1 192.168.1.20" 192.168.1.20
 [ "$(drift_state)" = 192.168.1.20 ] || fail "a returned fixed address kept its warning record"
+drift_nc 4190 "127.0.0.1 192.168.1.20" 192.168.1.20
+[ "$(grep -c 'Host: dashboard.bind_ip 192.168.1.20 is back on this host.$' "$dashboard_state/events.log")" = 1 ] || fail "a returned fixed address was not reported back once"
+drift_nc 4200 "127.0.0.1 192.168.1.30" 192.168.1.30
+drift_nc 4230 "127.0.0.1 192.168.1.20" 192.168.1.20
+[ "$(grep -c 'is back on this host' "$dashboard_state/events.log")" = 1 ] || fail "a fixed address that returned before any warning was reported back"
 
 [ "$(. scripts/helper-common.sh && node_label bitcoincash && node_label monero)" = "$(printf 'Bitcoin Cash\nMonero')" ] || fail "node_label did not name the nodes"
 helper_events=$tmp/helper-events

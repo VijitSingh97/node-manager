@@ -143,7 +143,8 @@ after the period and grace, then reports the check up again once a ping gets
 through: that is your alert for the outage itself. Telegram alerts that could
 not be sent are not lost while their condition lasts. A node-down,
 node-recovered or low-disk alert is retried on every monitor check until it
-goes through, and `Host:` events are sent once Tor is back if they are less
+goes through, and `./stack events` lists it once, when it is first tried.
+`Host:` events are sent once Tor is back if they are less
 than 6 hours old. A node that goes down and comes back entirely within the Tor
 outage sends no Telegram alert at all; `./stack events` records the down
 alert and the recovery.

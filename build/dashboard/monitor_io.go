@@ -14,8 +14,37 @@ import (
 	"time"
 )
 
-func (m *Monitor) sendTelegram(ctx context.Context, text string) bool {
-	m.logEvent(text)
+// Log an alert once while it is retried every tick, so a Telegram outage does not repeat it.
+func (m *Monitor) sendTelegram(ctx context.Context, alerts ...string) bool {
+	var fresh []string
+	m.alertsMu.Lock()
+	if m.unsentAlerts == nil {
+		m.unsentAlerts = make(map[string]bool, len(alerts))
+	}
+	for _, alert := range alerts {
+		if !m.unsentAlerts[alert] && !m.unsentBefore[alert] {
+			fresh = append(fresh, alert)
+		}
+		m.unsentAlerts[alert] = true
+		delete(m.unsentBefore, alert)
+	}
+	m.alertsMu.Unlock()
+	if len(fresh) > 0 {
+		m.logEvent(strings.Join(fresh, "\n"))
+	}
+	sent := m.deliverTelegram(ctx, strings.Join(alerts, "\n"))
+	if sent {
+		m.alertsMu.Lock()
+		for _, alert := range alerts {
+			delete(m.unsentAlerts, alert)
+			delete(m.unsentBefore, alert)
+		}
+		m.alertsMu.Unlock()
+	}
+	return sent
+}
+
+func (m *Monitor) deliverTelegram(ctx context.Context, text string) bool {
 	settings := m.notificationSettings()
 	if !settings.TelegramEnabled || settings.TelegramBotToken == "" || settings.TelegramChatID == "" {
 		return false
@@ -184,7 +213,7 @@ func (m *Monitor) forwardHostEvents(ctx context.Context) {
 	if skipped > 0 {
 		events = append(events, fmt.Sprintf("… and %d more host events", skipped))
 	}
-	failed := telegramOn && len(events) > 0 && !m.sendTelegram(ctx, strings.Join(events, "\n"))
+	failed := telegramOn && len(events) > 0 && !m.sendTelegram(ctx, events...)
 	m.logMu.Lock()
 	if failed {
 		m.hostEventsOffset -= int64(len(chunk))
