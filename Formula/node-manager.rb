@@ -1,9 +1,9 @@
 class NodeManager < Formula
   desc "Run private cryptocurrency nodes behind Tor"
   homepage "https://github.com/VijitSingh97/node-manager"
-  url "https://github.com/VijitSingh97/node-manager/releases/download/v1.42.2/node-manager.tar.gz"
-  version "1.42.2"
-  sha256 "5f4efe87baf461e646bf3516181888a566f53e2810e557ca55aab29d19efe2ce"
+  url "https://github.com/VijitSingh97/node-manager/releases/download/v1.43.0/node-manager.tar.gz"
+  version "1.43.0"
+  sha256 "8a24eea4ec75995947b25c334872f4642724b914c4898f7f7b034d7abf41bc76"
   license "MIT"
 
   depends_on "bash"
