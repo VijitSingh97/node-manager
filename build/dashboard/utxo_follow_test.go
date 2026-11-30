@@ -9,11 +9,14 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"sync"
 	"testing"
 	"time"
 )
 
 type fakeUtxoChain struct {
+	// A rebuild follows the serving index while its seed adds blocks, so the fake node takes calls from two goroutines.
+	mu        sync.Mutex
 	hashes    []string
 	blocks    map[string]map[string]any
 	calls     map[string]int
@@ -41,6 +44,8 @@ type fakeIn struct {
 }
 
 func (c *fakeUtxoChain) add(label string, outs []fakeOut, ins []fakeIn) string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
 	h := len(c.hashes)
 	hash := fakeDisplayHash(label, h)
 	var vins []any
@@ -73,6 +78,8 @@ func jsonNumberMap(o fakeOut, n int) map[string]any {
 }
 
 func (c *fakeUtxoChain) call(_ context.Context, method string, params any, out any) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
 	c.calls[method]++
 	var res any
 	args, _ := params.([]any)
