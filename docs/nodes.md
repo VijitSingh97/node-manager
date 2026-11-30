@@ -216,7 +216,9 @@ benchmarking, multicast and reserved addresses, and turns off Dogecoin's own DNS
 seeding, which only fails through Tor. In testing, fresh nodes had 6 and 7 peers
 within 2 minutes this way. The list is current because it comes from the
 seeders' live answers. After one lookup succeeds, later starts use the node's
-saved peer list and make no lookup. If a lookup fails three times, for example
+saved peer list and make no lookup. A start whose data directory has no saved
+peer list (`peers.dat` missing or empty), for example after a restore or a copy
+that leaves peer files out, looks up again. If a lookup fails three times, for example
 while Tor is still starting, the node starts from its built-in seeds and tries
 the lookup again on its next start. Onion-only mode
 (`network.clearnet_over_tor: false`) makes no lookup.

@@ -6,6 +6,15 @@ All notable changes to this project are documented here. Format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- <a id="seed-lookup-without-peers"></a>Dogecoin now runs its Tor seed lookup
+  again when its data directory has no saved peer list (`peers.dat` missing or
+  empty), even if an earlier lookup left its marker (issue 518). A restored or
+  copied data directory without peer files used to start with no peers and stay
+  there. Litecoin and Bitcoin Cash were not affected: they keep DNS seeding
+  through the proxy and never write the marker.
+
 ## [1.43.0] - 2026-11-30
 
 ### Fixed

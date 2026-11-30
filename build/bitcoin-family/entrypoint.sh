@@ -42,6 +42,8 @@ seed_peers() {
   echo "No seed peers resolved through Tor; starting from the built-in seeds." >&2
 }
 seeds=
+# The marker only stands for the peer database it seeded.
+[ -s "$data/peers.dat" ] || rm -f "$data/.seed-lookup-done"
 if [ "${TOR_CLEARNET:-1}" = 1 ] && [ -n "${SEED_DOH_HOSTS:-}" ] && [ ! -e "$data/.seed-lookup-done" ]; then
   seeds=$(seed_peers)
   [ -z "$seeds" ] || touch "$data/.seed-lookup-done" 2>/dev/null || true
