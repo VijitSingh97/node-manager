@@ -45,7 +45,10 @@ func (n *fakeUtxoNode) call(ctx context.Context, method string, params any, out 
 		}
 	}
 	if method == "getblockchaininfo" {
-		info := map[string]any{"chain": n.chain, "blocks": len(n.hashes) - 1, "pruned": n.pruned, "pruneheight": n.pruneHeight, "headers": n.headers, "initialblockdownload": n.ibd}
+		n.mu.Lock()
+		blocks := len(n.hashes) - 1
+		n.mu.Unlock()
+		info := map[string]any{"chain": n.chain, "blocks": blocks, "pruned": n.pruned, "pruneheight": n.pruneHeight, "headers": n.headers, "initialblockdownload": n.ibd}
 		if n.tipAge > 0 {
 			info["bestblockhash"] = fmt.Sprintf("tip-%d", n.tipAge)
 		}

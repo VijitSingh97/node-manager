@@ -172,6 +172,7 @@ func newApp(cfg config, rpc *rpcClient, templatePath, staticPath string, logger 
 	a.monitor.configureAdditionalNodes(cfg.nodes)
 	a.monitor.transitioning = a.monitorTransitioning
 	a.monitor.restarting = a.nodeRestarting
+	a.monitor.nodeUpSince = a.nodeUpSince
 	if a.monitor.settingsErr != nil {
 		a.log.Print("notification settings unavailable; alerts disabled until the state file is repaired and the dashboard restarts")
 	}
