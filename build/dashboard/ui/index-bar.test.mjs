@@ -46,7 +46,7 @@ flow("Each node card carries a bar that goes from waiting to building to ready a
     assert.equal(await page.evaluate((id) => document.getElementById(id)?.hidden, `index-bar-${chain}`), true, chain);
   }
   let got = await drive("dogecoin", { enabled: true, state: "not_seeded", waiting_for: "node_sync" });
-  assert.deepEqual([got.hidden, got.label, got.now], [false, "waiting for the node to sync", null]);
+  assert.deepEqual([got.hidden, got.label, got.now], [false, "not started: waiting for the node to sync", null]);
   assert.match(got.cls, /index-bar-indeterminate/);
   got = await drive("dogecoin", { enabled: true, state: "seeding", phase: "importing", seed_progress: 0.4 });
   assert.deepEqual([got.hidden, got.label, got.now], [false, "building, 40%", "40"]);

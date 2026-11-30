@@ -520,19 +520,27 @@ With a balance index enabled the index starts empty, and on APT and Homebrew
 installs it seeds itself as soon as the node has synced; there is no Seed button.
 While an index has no seed (or went invalid), the dashboard checks the seed guards
 and, when they pass, asks the host helper (`node-control`) to prepare the seed, the
-same preparation `utxo-seed` does. The node card shows a bar for the index: waiting
-for the node to sync, building with a percentage, catching up, or ready.
+same preparation `utxo-seed` does. The node card shows a bar for the index:
+"queued after" the index that is seeding, "not started" with the reason, building
+with a percentage, catching up, or ready.
 
 - A seed never starts while the node is still syncing, within 10 minutes of the
-  node starting, or beside another index's seed or chainstate copy. These waits are
+  node starting, beside another index's seed or chainstate copy, or while a
+  `dumptxoutset` or `scantxoutset` runs on the node (often the dashboard's own
+  watch scan, which also starts the moment the node has synced). These waits are
   re-checked every 30 seconds, cost nothing and are not failures. The host helper
-  makes the last two checks itself and refuses before it stops any node.
+  makes the 10-minute and other-seed checks itself and refuses before it stops
+  any node.
 - A seed also waits while the host has under 512 MiB of memory available or the
   dashboard's memory limit is under 512 MiB, rechecked every 30 seconds.
+- Any other refusal, such as a CPU cap or too little disk, is retried once an
+  hour; the bar shows the reason and the time of the next try.
 - A seed that starts and then fails, is cut short by a dashboard restart, or whose
   host preparation fails (for example a chainstate copy that could not be taken)
-  is retried after 6 hours, then 24 hours, and not again after a third failure; the
-  bar then reads "seeding failed" with the reason. Turning the index off and on in
+  is retried after 6 hours, then 24 hours, and not again after a third
+  failure. Between tries the bar reads "seed failed" with the reason and the
+  time of the next try; after the third failure it reads "seeding failed" with
+  the reason. Turning the index off and on in
   Settings clears that count. An index that turns invalid is reseeded the same way,
   but not within a day of a successful seed, so it cannot stop a node again and
   again. Cancelling a seed (`utxo-seed cancel`) stops automatic seeding until you

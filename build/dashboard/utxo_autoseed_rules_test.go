@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -181,6 +182,9 @@ func TestWaitingForNamesWhatBlocksTheSeed(t *testing.T) {
 		{[]seedRefusal{{"memory", "300 MiB of host memory available, 512 MiB needed"}}, waitHostBusy},
 		{[]seedRefusal{{"memory", "dashboard memory limit is 256 MiB, 512 MiB needed"}}, waitBlocked},
 		{[]seedRefusal{{"cpu_cap", "cpu limit is above 0.5"}}, waitBlocked},
+		{[]seedRefusal{{"rpc_idle", seedRPCBusy}}, waitNodeBusy},
+		{[]seedRefusal{{"scanner", "a watch scan is running"}}, waitNodeBusy},
+		{[]seedRefusal{{"rpc_idle", "active commands unreadable"}}, waitBlocked},
 	}
 	for _, c := range cases {
 		if got := waitingFor(c.refusals); got != c.want {
@@ -342,5 +346,152 @@ func TestHostSeedResultReadsTheStatusOfTheRequestedSeed(t *testing.T) {
 	}
 	if _, ok := a.seedHostResult(strings.Repeat("d", 32)); ok {
 		t.Fatal("another request's status was taken as the answer")
+	}
+}
+
+func TestAutoSeedRetriesSoonWhileADumpOrScanRuns(t *testing.T) {
+	r := newAutoSeedRig(t)
+	guards, scanning := r.m.guards, true
+	r.m.guards = func(ctx context.Context) seedGuardInput {
+		in := guards(ctx)
+		if scanning {
+			in.RPCMethods = []string{"scantxoutset"}
+		}
+		return in
+	}
+	r.m.maybeAutoSeed(t.Context())
+	st := r.m.Status()
+	if *r.asks != 0 || st.WaitingFor != waitNodeBusy || st.RetryAt == nil || !st.RetryAt.Equal(r.clock.Add(utxoAutoSeedRecheck)) {
+		t.Fatalf("running scan: asks %d, status %+v", *r.asks, st)
+	}
+	scanning = false
+	*r.clock = r.clock.Add(utxoAutoSeedRecheck)
+	r.m.maybeAutoSeed(t.Context())
+	if *r.asks != 1 || r.m.Status().RetryAt != nil {
+		t.Fatalf("the seed did not start within 30 s of the scan ending: asks %d, status %+v", *r.asks, r.m.Status())
+	}
+}
+
+func TestBlockedAutoSeedReportsWhenItRetries(t *testing.T) {
+	r := newAutoSeedRig(t)
+	guards := r.m.guards
+	r.m.guards = func(ctx context.Context) seedGuardInput {
+		in := guards(ctx)
+		in.CPUs = 2
+		return in
+	}
+	r.m.maybeAutoSeed(t.Context())
+	st := r.m.Status()
+	if st.WaitingFor != waitBlocked || st.RetryAt == nil || !st.RetryAt.Equal(r.clock.Add(utxoAutoSeedEvery)) {
+		t.Fatalf("blocked seed: status %+v", st)
+	}
+}
+
+func TestIndexStatusNamesTheIndexItIsQueuedAfter(t *testing.T) {
+	a, _ := testApp(t, &rpcFixture{}, "")
+	a.chainUtxo = map[string]*utxoManager{
+		nodeLitecoin: utxoMgrNewChain(t, t.TempDir(), nil, newFakeUtxoNode(utxoMgrChain(2, "b")), io.Discard, utxoLitecoin),
+		nodeDogecoin: utxoMgrNewChain(t, t.TempDir(), nil, newFakeUtxoNode(utxoMgrChain(2, "b")), io.Discard, utxoDogecoin),
+	}
+	ltc, doge := a.chainUtxo[nodeLitecoin], a.chainUtxo[nodeDogecoin]
+	queuedAfter := func() string {
+		w := httptest.NewRecorder()
+		a.apiUtxoIndex(w, httptest.NewRequest(http.MethodGet, "/api/utxo-index?chain=litecoin", nil))
+		var st utxoIndexStatus
+		if err := json.Unmarshal(w.Body.Bytes(), &st); err != nil {
+			t.Fatal(err)
+		}
+		return st.QueuedAfter
+	}
+	ltc.setWaiting(waitOtherSeed)
+	doge.mu.Lock()
+	doge.state = utxoStateSeeding
+	doge.mu.Unlock()
+	if got := queuedAfter(); got != "Dogecoin" {
+		t.Fatalf("queued after %q, want Dogecoin", got)
+	}
+	ltc.setWaiting(waitNodeSync)
+	if got := queuedAfter(); got != "" {
+		t.Fatalf("an index waiting for its node named %q", got)
+	}
+}
+
+func TestFailedAutoSeedReportsWhenItRetries(t *testing.T) {
+	r := newAutoSeedRig(t)
+	r.m.maybeAutoSeed(t.Context())
+	if st := r.m.Status(); *r.asks != 1 || st.RetryAt != nil {
+		t.Fatalf("a pending host request showed a retry: asks %d, status %+v", *r.asks, st)
+	}
+	*r.clock = r.clock.Add(time.Second)
+	*r.hostResult = hostSeedResult{State: "failed", Detail: "the chainstate copy could not be read"}
+	r.m.maybeAutoSeed(t.Context())
+	st := r.m.Status()
+	if st.RetryAt == nil || !st.RetryAt.Equal(r.clock.Add(utxoAutoSeedBackoff[0])) {
+		t.Fatalf("failed seed: retry %v, status %+v", st.RetryAt, st)
+	}
+}
+
+func TestAutoSeedRetryTimeCoversEveryFailedOrStoppedSeed(t *testing.T) {
+	r := newAutoSeedRig(t)
+	r.m.mu.Lock()
+	r.m.autoSeedAt = *r.clock
+	r.m.seed.Last = &utxoSeedResult{Outcome: "failed", Reason: "dumptxoutset failed", FinishedAt: *r.clock}
+	r.m.mu.Unlock()
+	if st := r.m.Status(); st.RetryAt == nil || !st.RetryAt.Equal(r.clock.Add(utxoAutoSeedEvery)) {
+		t.Fatalf("a failed seed outside the automatic count showed no retry: %+v", st)
+	}
+	r.m.mu.Lock()
+	r.m.seed.AutoFailures = utxoAutoSeedTries
+	r.m.mu.Unlock()
+	if st := r.m.Status(); st.RetryAt != nil {
+		t.Fatalf("a stopped seed showed a retry at %v", st.RetryAt)
+	}
+}
+
+func TestAutoSeedBehindAPendingHostChangeSaysWhy(t *testing.T) {
+	r := newAutoSeedRig(t)
+	r.m.host.autoSeed = func() (string, string) { return "", hostChangePending }
+	r.m.maybeAutoSeed(t.Context())
+	st := r.m.Status()
+	if st.WaitingFor != waitHostBusy || len(st.Refusals) != 1 || st.Refusals[0] != (seedRefusal{"host", hostChangePending}) {
+		t.Fatalf("pending host change: status %+v", st)
+	}
+	r.m.host.autoSeed = func() (string, string) { return seedTestRequestID(9), "" }
+	*r.clock = r.clock.Add(utxoAutoSeedRecheck)
+	r.m.maybeAutoSeed(t.Context())
+	if st := r.m.Status(); st.WaitingFor != "" || len(st.Refusals) != 0 {
+		t.Fatalf("an accepted request kept the old refusal: %+v", st)
+	}
+}
+
+func TestQueuedAfterNamesASiblingTheHostIsPreparingOrBitcoin(t *testing.T) {
+	a := &app{}
+	a.utxo = utxoMgrNew(t, t.TempDir(), nil, newFakeUtxoNode(utxoMgrChain(2, "b")), io.Discard)
+	a.chainUtxo = map[string]*utxoManager{
+		nodeLitecoin: utxoMgrNewChain(t, t.TempDir(), nil, newFakeUtxoNode(utxoMgrChain(2, "b")), io.Discard, utxoLitecoin),
+		nodeDogecoin: utxoMgrNewChain(t, t.TempDir(), nil, newFakeUtxoNode(utxoMgrChain(2, "b")), io.Discard, utxoDogecoin),
+	}
+	ltc, doge := a.chainUtxo[nodeLitecoin], a.chainUtxo[nodeDogecoin]
+	pending := utxoIndexStatus{WaitingFor: waitHostBusy, Refusals: []seedRefusal{{"host", hostChangePending}}}
+	if got := a.queuedAfter(ltc, pending); got != "" {
+		t.Fatalf("nothing holds the slot, got %q", got)
+	}
+	doge.mu.Lock()
+	doge.hostPendingID = "x"
+	doge.mu.Unlock()
+	if got := a.queuedAfter(ltc, pending); got != "Dogecoin" {
+		t.Fatalf("a chainstate copy in preparation: got %q", got)
+	}
+	if got := a.queuedAfter(ltc, utxoIndexStatus{WaitingFor: waitHostBusy, Refusals: []seedRefusal{{"memory", "300 MiB of host memory available, 512 MiB needed"}}}); got != "" {
+		t.Fatalf("a memory wait named %q", got)
+	}
+	if got := a.queuedAfter(doge, utxoIndexStatus{WaitingFor: waitOtherSeed}); got != "" {
+		t.Fatalf("an index named itself: %q", got)
+	}
+	a.utxo.mu.Lock()
+	a.utxo.seeding = true
+	a.utxo.mu.Unlock()
+	if got := a.queuedAfter(ltc, utxoIndexStatus{WaitingFor: waitOtherSeed}); got != "Bitcoin" {
+		t.Fatalf("a Bitcoin seed: got %q", got)
 	}
 }

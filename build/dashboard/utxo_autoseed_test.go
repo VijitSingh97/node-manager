@@ -44,7 +44,7 @@ func TestUtxoAutoSeedAsksTheHostAtMostHourly(t *testing.T) {
 	clock = clock.Add(time.Hour)
 	answer = hostChangePending
 	m.maybeAutoSeed(t.Context())
-	if asks != 2 || len(guardsOf()) != 0 {
+	if asks != 2 || !slices.Equal(guardsOf(), []string{"host"}) || m.Status().WaitingFor != waitHostBusy {
 		t.Fatalf("host contention: asks %d, refusals %v", asks, m.Status().Refusals)
 	}
 	answer = "a configuration change is waiting to be applied"

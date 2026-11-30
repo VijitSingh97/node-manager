@@ -23,6 +23,17 @@ All notable changes to this project are documented here. Format follows
   copied data directory without peer files used to start with no peers and stay
   there. Litecoin and Bitcoin Cash were not affected: they keep DNS seeding
   through the proxy and never write the marker.
+- <a id="index-seed-queued-after"></a>A balance index that has not started
+  seeding now says why on its node card (issue 522): "queued after Dogecoin" (or
+  whichever index holds the seed slot) while another index seeds, otherwise "not
+  started" with the reason, and for a blocked seed the time it tries again. An
+  automatic seed that found a `dumptxoutset` or `scantxoutset` running, usually
+  the dashboard's own watch scan starting as the node finished syncing, was
+  treated as blocked and retried only after an hour; it now rechecks every 30
+  seconds like the other waits. Bitcoin and Litecoin, which seed from a dump,
+  were affected; Bitcoin Cash and Dogecoin seed from a chainstate copy and were
+  not. `/api/utxo-index` gains `queued_after` and `retry_at`, and `waiting_for`
+  can be `node_busy`.
 
 ## [1.43.0] - 2026-11-30
 
