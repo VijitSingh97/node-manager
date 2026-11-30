@@ -33,12 +33,13 @@ Manager never accepts a seed phrase or private spend key.
   | Bitcoin | 163.6 s | about 0.1 s (the genesis address, 83,490 coins) |
   | Litecoin | 39 to 58 s | 5 to 8 ms (6,526 coins) |
   | Bitcoin Cash | 44 to 82 s | 7.4 ms or less (6,667 coins) |
-  | Dogecoin | no scan: Dogecoin Core 1.14.9 has no `scantxoutset` | under 1 ms (2,555 coins); 0.84 s for a 917,097-coin address |
+  | Dogecoin | no per-address scan: Dogecoin Core 1.14.9 has no `scantxoutset`. Its closest equivalent, one pass over the whole coin set with `gettxoutsetinfo`, takes 286 to 305 s and returns totals only | under 1 ms (2,555 coins); 0.84 s for a 917,097-coin address |
 
   The index and the scan agreed on every wallet tested (13 on Bitcoin, 16 on
   Litecoin, 16 on Bitcoin Cash), and the public addresses among them matched
-  block explorers. Dogecoin has no scan to compare with; its index matched the
-  node's whole coin set, and 8 of 8 rich-list addresses matched two explorers.
+  block explorers. Dogecoin has no per-address scan to compare with; its index
+  matched the node's whole coin set, and 8 of 8 rich-list addresses matched two
+  explorers.
   A new Bitcoin block reached watched balances in about 5 s (median of 12
   blocks). Indexes exist for Bitcoin (pruned nodes), Litecoin,
   Bitcoin Cash and Dogecoin. APT and Homebrew installs seed each one from the
