@@ -17,25 +17,29 @@ import (
 // Log an alert once while it is retried every tick, so a Telegram outage does not repeat it.
 func (m *Monitor) sendTelegram(ctx context.Context, alerts ...string) bool {
 	var fresh []string
+	m.alertsMu.Lock()
+	if m.unsentAlerts == nil {
+		m.unsentAlerts = make(map[string]bool, len(alerts))
+	}
 	for _, alert := range alerts {
 		if !m.unsentAlerts[alert] && !m.unsentBefore[alert] {
 			fresh = append(fresh, alert)
 		}
+		m.unsentAlerts[alert] = true
+		delete(m.unsentBefore, alert)
 	}
+	m.alertsMu.Unlock()
 	if len(fresh) > 0 {
 		m.logEvent(strings.Join(fresh, "\n"))
 	}
 	sent := m.deliverTelegram(ctx, strings.Join(alerts, "\n"))
-	if !sent && m.unsentAlerts == nil {
-		m.unsentAlerts = make(map[string]bool, len(alerts))
-	}
-	for _, alert := range alerts {
-		delete(m.unsentBefore, alert)
-		if sent {
+	if sent {
+		m.alertsMu.Lock()
+		for _, alert := range alerts {
 			delete(m.unsentAlerts, alert)
-		} else {
-			m.unsentAlerts[alert] = true
+			delete(m.unsentBefore, alert)
 		}
+		m.alertsMu.Unlock()
 	}
 	return sent
 }

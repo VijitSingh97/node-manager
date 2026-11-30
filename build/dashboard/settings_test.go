@@ -492,6 +492,13 @@ func TestSettingsLiveReadsAreRaceSafe(t *testing.T) {
 		}(i%2 == 0)
 	}
 	wg.Wait()
+	events, err := os.ReadFile(m.eventsLog)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Count(string(events), " test\n"); got != 1 {
+		t.Fatalf("20 concurrent undelivered sends logged %d times, want 1:\n%s", got, events)
+	}
 }
 
 func TestSettingsBodyLimit(t *testing.T) {

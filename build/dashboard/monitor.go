@@ -118,6 +118,7 @@ type Monitor struct {
 	saved            persistedMonitorState
 	logMu            sync.Mutex
 	hostEventsOffset int64
+	alertsMu         sync.Mutex
 	unsentAlerts     map[string]bool
 	unsentBefore     map[string]bool
 }
@@ -318,7 +319,9 @@ func alertNewBlockFor(settings notificationSettings, id string) bool {
 }
 
 func (m *Monitor) tickConfiguredNodes(ctx context.Context, infos map[string]map[string]any) {
+	m.alertsMu.Lock()
 	m.unsentBefore, m.unsentAlerts = m.unsentAlerts, nil
+	m.alertsMu.Unlock()
 	before := m.persistedState()
 	settings := m.notificationSettings()
 	anySynced, activeCount := false, 0
