@@ -510,6 +510,27 @@ func (a *app) anySeedActive() bool {
 	})
 }
 
+// queuedAfter names the chain whose seed holds the shared slot while this index waits for it.
+func (a *app) queuedAfter(self *utxoManager, st utxoIndexStatus) string {
+	hostBusy := st.WaitingFor == waitHostBusy && slices.Contains(st.Refusals, seedRefusal{"host", hostChangePending})
+	if st.WaitingFor != waitOtherSeed && !hostBusy {
+		return ""
+	}
+	for _, id := range nodeOrder {
+		m := a.utxo
+		if id != nodeBitcoin {
+			m = a.chainUtxo[id]
+		}
+		if m == nil || m == self {
+			continue
+		}
+		if m.holdsSeedSlot() {
+			return nodeDisplayName(id)
+		}
+	}
+	return ""
+}
+
 // seedNow reports whether a seed request through the API can start now.
 func (a *app) seedNow(node string) bool {
 	m := a.utxo

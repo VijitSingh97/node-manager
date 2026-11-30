@@ -70,6 +70,8 @@ export function p2pkNotice(status, chain = "bitcoin") {
   if (status.needs_host === true) return `${base} It cannot rebuild on its own because the host helper is not available; ${now}`;
   if (status.waiting_for === "blocked") return `${base} It cannot start on its own while the reasons below hold; fix them, or ${now}`;
   if (status.waiting_for === "node_sync") return `${base} It rebuilds on its own once the node is synced; ${now}`;
+  if (failedRetryText(status)) return `${base} The last rebuild ${failedRetryText(status).replace(/^seed /, "")}; ${now}`;
+  if (status.waiting_for === "other_seed") return `${base} It is queued after ${status.queued_after || "another balance index"} and rebuilds on its own when that finishes; ${now}`;
   return `${base} It rebuilds on its own as soon as the node and the host helper are free; ${now}`;
 }
 
@@ -108,7 +110,33 @@ const shortReason = (text) => {
   return line.length > 80 ? `${line.slice(0, 79)}…` : line;
 };
 
-const WAITING_START = new Set(["node_start", "other_seed", "host_busy"]);
+const clock = (iso) => new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+
+const WAIT_TEXT = {
+  node_sync: "waiting for the node to sync",
+  node_start: "waiting for the node to settle after its start",
+  node_busy: "waiting for a running dump or scan to finish",
+  host_busy: "waiting for the host to cool down or free memory",
+};
+
+const HOST_BUSY_GUARDS = new Set(["thermal", "memory", "host"]);
+
+export function waitText(status) {
+  if (status.waiting_for === "other_seed" || status.queued_after) return `queued after ${status.queued_after || "another balance index"}`;
+  const refusals = status.refusals || [];
+  const deciding = status.waiting_for === "host_busy" ? refusals.find((r) => HOST_BUSY_GUARDS.has(r.guard)) : refusals[0];
+  const detail = shortReason(deciding && deciding.detail);
+  if (status.waiting_for === "host_busy" && detail) return `not started: ${detail}`;
+  if (WAIT_TEXT[status.waiting_for]) return `not started: ${WAIT_TEXT[status.waiting_for]}`;
+  const retry = status.retry_at ? `, retrying at ${clock(status.retry_at)}` : "";
+  return `not started${detail ? `: ${detail}` : ""}${retry}`;
+}
+
+export function failedRetryText(status) {
+  const last = status.last_seed;
+  if (!last || last.outcome === "ok" || !status.retry_at) return "";
+  return `seed ${last.outcome}${last.reason ? `: ${shortReason(last.reason)}` : ""}, retrying at ${clock(status.retry_at)}`;
+}
 
 // value is a fraction, or null for an indeterminate bar.
 export function indexBarView(status) {
@@ -132,17 +160,15 @@ export function indexBarView(status) {
     case "degraded":
     case "invalid": {
       const reason = shortReason(status.reason);
-      const held = status.waiting_for ? shortReason(status.refusals && status.refusals[0] && status.refusals[0].detail) : "";
-      return bar(`${STATE_LABEL[status.state]}${reason ? `: ${reason}` : ""}${held ? `, reseed waiting: ${held}` : ""}`, null, "warn");
+      const next = status.waiting_for ? waitText(status) : failedRetryText(status).replace(/^seed /, "");
+      const held = next ? `, reseed ${next}` : "";
+      return bar(`${STATE_LABEL[status.state]}${reason ? `: ${reason}` : ""}${held}`, null, "warn");
     }
     case "not_seeded": {
       if (status.needs_host) return bar(`${STATE_LABEL.not_seeded}, needs the host helper`, null, "warn");
-      if (status.waiting_for === "node_sync") return bar("waiting for the node to sync", null);
-      if (WAITING_START.has(status.waiting_for)) return bar("waiting to start", null);
-      if (status.waiting_for === "blocked") {
-        const detail = shortReason(status.refusals && status.refusals[0] && status.refusals[0].detail);
-        return bar(`waiting to start${detail ? `: ${detail}` : ""}`, null, "warn");
-      }
+      if (status.waiting_for) return bar(waitText(status), null, WAIT_TEXT[status.waiting_for] || status.waiting_for === "other_seed" ? "info" : "warn");
+      const failed = failedRetryText(status);
+      if (failed) return bar(failed, null, "warn");
       return bar("starting", null);
     }
   }

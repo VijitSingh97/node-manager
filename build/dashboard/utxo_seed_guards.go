@@ -189,12 +189,14 @@ func nodeGuard(info blockchainInfo, tipTime, now time.Time, err error) *seedRefu
 	return nil
 }
 
+const seedRPCBusy = "a dump or scan is already running"
+
 func rpcIdleGuard(methods []string, err error) *seedRefusal {
 	if err != nil {
 		return &seedRefusal{"rpc_idle", "active commands unreadable"}
 	}
 	if slices.ContainsFunc(methods, func(m string) bool { return m == "dumptxoutset" || m == "scantxoutset" }) {
-		return &seedRefusal{"rpc_idle", "a dump or scan is already running"}
+		return &seedRefusal{"rpc_idle", seedRPCBusy}
 	}
 	return nil
 }

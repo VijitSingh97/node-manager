@@ -149,6 +149,8 @@ type utxoIndexStatus struct {
 	NeedsHost             bool            `json:"needs_host"`
 	NodeSynced            bool            `json:"node_synced"`
 	WaitingFor            string          `json:"waiting_for"`
+	QueuedAfter           string          `json:"queued_after,omitempty"`
+	RetryAt               *time.Time      `json:"retry_at,omitempty"`
 	SeedStopped           string          `json:"seed_stopped,omitempty"`
 	P2PKMissing           bool            `json:"p2pk_missing,omitempty"`
 	Rebuilding            bool            `json:"rebuilding,omitempty"`
@@ -287,6 +289,9 @@ func (m *utxoManager) Status() utxoIndexStatus {
 		waiting = ""
 	}
 	st.WaitingFor = waiting
+	if next := m.nextAutoSeedLocked(); !next.IsZero() && (m.state == utxoStateNotSeeded || m.state == utxoStateInvalid || m.legacy) {
+		st.RetryAt = &next
+	}
 	st.NodeSynced = waiting != waitNodeSync && (m.state != utxoStateNotSeeded || m.checked)
 	if m.seed.AutoFailures >= utxoAutoSeedTries && (m.state != utxoStateReady || m.legacy) {
 		st.SeedStopped = "failed"
@@ -958,6 +963,7 @@ func (a *app) apiUtxoIndex(w http.ResponseWriter, r *http.Request) {
 		}
 		st := a.chainUtxo[chain].Status()
 		st.NeedsHost = a.needsHost(a.chainUtxo[chain], st)
+		st.QueuedAfter = a.queuedAfter(a.chainUtxo[chain], st)
 		writeJSON(w, st)
 		return
 	}
@@ -971,5 +977,6 @@ func (a *app) apiUtxoIndex(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	st.NeedsHost = a.needsHost(a.utxo, st)
+	st.QueuedAfter = a.queuedAfter(a.utxo, st)
 	writeJSON(w, st)
 }

@@ -384,6 +384,7 @@ const (
 	waitNodeStart = "node_start"
 	waitOtherSeed = "other_seed"
 	waitHostBusy  = "host_busy"
+	waitNodeBusy  = "node_busy"
 	waitBlocked   = "blocked"
 
 	utxoAutoSeedRecheck   = 30 * time.Second
@@ -406,6 +407,10 @@ func waitingFor(refusals []seedRefusal) string {
 		return r.Guard == "thermal" && strings.Contains(r.Detail, "above") || r.Guard == "memory" && strings.Contains(r.Detail, "host memory")
 	}):
 		return waitHostBusy
+	case slices.ContainsFunc(refusals, func(r seedRefusal) bool {
+		return r.Guard == "rpc_idle" && r.Detail == seedRPCBusy || r.Guard == "scanner"
+	}):
+		return waitNodeBusy
 	case len(refusals) > 0:
 		return waitBlocked
 	}
@@ -484,11 +489,7 @@ func (m *utxoManager) maybeAutoSeed(ctx context.Context) {
 	m.settleAutoHostResult()
 	m.mu.Lock()
 	now, last := m.now(), m.autoSeedAt
-	every := utxoAutoSeedEvery
-	if m.waiting != "" && m.waiting != waitBlocked {
-		every = utxoAutoSeedRecheck
-	}
-	due := m.autoSeedStartableLocked(now, replay) && !m.seeding && m.hostPendingID == "" && now.Sub(m.autoSeedAt) >= every && m.autoSeedBackedOffLocked(now)
+	due := m.autoSeedStartableLocked(now, replay) && !m.seeding && m.hostPendingID == "" && now.Sub(m.autoSeedAt) >= m.autoSeedEveryLocked() && m.autoSeedBackedOffLocked(now)
 	if due {
 		m.autoSeedAt = now
 	}
@@ -517,7 +518,7 @@ func (m *utxoManager) maybeAutoSeed(ctx context.Context) {
 		id, detail := m.host.autoSeed()
 		if detail == "" {
 			m.mu.Lock()
-			m.seed.AutoRequestID, m.hostPendingID, m.hostPendingAt, m.waiting = id, id, now, ""
+			m.seed.AutoRequestID, m.hostPendingID, m.hostPendingAt, m.waiting, m.refusals = id, id, now, "", nil
 			m.persistSeedLocked()
 			m.mu.Unlock()
 			return
@@ -525,7 +526,7 @@ func (m *utxoManager) maybeAutoSeed(ctx context.Context) {
 		// Another index's seed request is usually gone within seconds, so try again on the next poll.
 		if detail == hostChangePending {
 			m.mu.Lock()
-			m.autoSeedAt, m.waiting = last, waitHostBusy
+			m.autoSeedAt, m.waiting, m.refusals = last, waitHostBusy, []seedRefusal{{"host", hostChangePending}}
 			m.mu.Unlock()
 			return
 		}
@@ -533,6 +534,38 @@ func (m *utxoManager) maybeAutoSeed(ctx context.Context) {
 	}
 	m.setWaiting(waitingFor(refusals))
 	m.markSeedRequest(m.lastSeedRequest(), utxoSeedRefused, refusals)
+}
+
+func (m *utxoManager) holdsSeedSlot() bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.seeding || m.state == utxoStateSeeding || m.hostPendingID != ""
+}
+
+func (m *utxoManager) autoSeedEveryLocked() time.Duration {
+	if m.waiting != "" && m.waiting != waitBlocked {
+		return utxoAutoSeedRecheck
+	}
+	return utxoAutoSeedEvery
+}
+
+// nextAutoSeedLocked is when a refused or failed automatic seed is tried again, or zero when none will be.
+func (m *utxoManager) nextAutoSeedLocked() time.Time {
+	f := m.seed.AutoFailures
+	failed := m.seed.Last != nil && m.seed.Last.Outcome != "ok"
+	if m.waiting == "" && f == 0 && !failed || f >= utxoAutoSeedTries || m.seeding || m.hostPendingID != "" || m.host == nil || m.host.autoSeed == nil && !m.replayingLocked() {
+		return time.Time{}
+	}
+	var next time.Time
+	if !m.autoSeedAt.IsZero() {
+		next = m.autoSeedAt.Add(m.autoSeedEveryLocked())
+	}
+	if f > 0 && m.seed.Last != nil {
+		if backoff := m.seed.Last.FinishedAt.Add(utxoAutoSeedBackoff[f-1]); next.Before(backoff) {
+			next = backoff
+		}
+	}
+	return next
 }
 
 func (m *utxoManager) autoSeedBackedOffLocked(now time.Time) bool {
