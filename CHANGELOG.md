@@ -106,6 +106,14 @@ All notable changes to this project are documented here. Format follows
 
 ### Fixed
 
+- A node that stops answering RPC while its container keeps running now counts
+  as busy, not down: the event log records `🟡 node busy` after 3 minutes and
+  the Telegram node-down alert waits until 10 minutes. A stopped or restarted
+  container, or a host view older than 3 minutes, still alerts at 3 minutes.
+  On the reference host, 13 of the 15 Monero node-down alerts since
+  2026-11-16 cleared within 2 minutes; the latest came during a balance-index
+  verify of other chains. A node-down alert that was logged but never reached
+  Telegram now gets its recovery line in the event log.
 - A Monero watch wallet no longer loses its balance for a refresh when a block
   arrives between the node and the wallet service catching up. A wallet one
   block behind the node now refreshes to the tip and keeps its verified
