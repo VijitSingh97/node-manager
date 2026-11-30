@@ -5,6 +5,9 @@ All notable changes to this project are documented here. Format follows
 [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
+
+## [1.43.1] - 2026-11-30
+
 ### Security
 
 - <a id="init-hides-passwords"></a>`init` no longer prints passwords (issue 519).
@@ -2586,7 +2589,8 @@ First tagged release.
 - Tor data directory group ownership (`tor:root` → `tor:tor`) so the
   bitcoin container can read the control-auth cookie via gid 101.
 
-[Unreleased]: https://github.com/VijitSingh97/node-manager/compare/v1.43.0...HEAD
+[Unreleased]: https://github.com/VijitSingh97/node-manager/compare/v1.43.1...HEAD
+[1.43.1]: https://github.com/VijitSingh97/node-manager/compare/v1.43.0...v1.43.1
 [1.43.0]: https://github.com/VijitSingh97/node-manager/compare/v1.42.2...v1.43.0
 [1.42.2]: https://github.com/VijitSingh97/node-manager/compare/v1.42.1...v1.42.2
 [1.42.1]: https://github.com/VijitSingh97/node-manager/compare/v1.42.0...v1.42.1
