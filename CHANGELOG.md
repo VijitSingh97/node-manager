@@ -6,6 +6,8 @@ All notable changes to this project are documented here. Format follows
 
 ## [Unreleased]
 
+## [1.43.0] - 2026-11-30
+
 ### Fixed
 
 - <a id="p2pk-under-address"></a>An address on Bitcoin, Litecoin, Bitcoin Cash and
@@ -28,83 +30,9 @@ All notable changes to this project are documented here. Format follows
   P2PK addresses rise after the rebuild. The card says when an automatic rebuild
   cannot start. Run `utxo-seed` to choose the time. Rolling back to an older
   release makes the rebuilt index invalid, and it seeds again. Not yet measured
-  on the reference host, which was frozen. On a pruned Bitcoin node the block
+  on the reference host. On a pruned Bitcoin node the block
   update now counts a new P2PK payment to a watched address, which Core reports
   without an address.
-
-### Added
-
-- Activating, starting or installing a node now warns when the host has less
-  free memory or idle CPU than the node is expected to need, since bringing it
-  up anyway can make it and other nodes unstable. The dialog compares the
-  node's budget with what the host has free right now: 4 GiB and 2 CPUs for an
-  install, a node that has not synced, or a node last seen over 2 hours ago,
-  and its configured steady caps otherwise, plus the wallet sidecar's real
-  limit (1 GiB for Monero, 512 MiB for Tari, 0.5 CPU each). Bitcoin and
-  Monero now report their configured caps too. The warning is advisory: the
-  buttons stay enabled. `stack up` and `stack apply` print one advisory line
-  when the selected nodes' sync budgets exceed the memory Docker reports,
-  except on boot starts; the line goes to stderr.
-- A balance-index seed now waits, with a reason, when the host has under
-  512 MiB of memory available (rechecked every 30 seconds) or the dashboard's
-  memory limit is under 512 MiB. An unreadable memory figure no longer blocks
-  a seed, and the index bar shows why a waiting reseed has not started.
-
-### Changed
-
-- `node-manager utxo-index bench --chain dogecoin` now runs the index lookup
-  bench for Dogecoin. The command line refused it, although the dashboard
-  already set up a bench for every indexed chain. Wallets are `addr(<address>)`
-  keys, as for Bitcoin Cash. `--scan` is still refused, with a message that
-  Dogecoin Core 1.14.9 has no `scantxoutset` and that
-  `utxo-index verify --chain dogecoin` is the full check; the dashboard refuses
-  a Dogecoin scan too.
-- `utxo-index bench --scan` compares the scan with the index's coins like for
-  like: P2PK coins count when the wallet is a `pk()` or `combo()` descriptor and
-  are otherwise listed separately and confirmed with the node's `gettxout`, where
-  a coin spent after the compared block is reported, not failed, and coins
-  past the first 2,000 are reported as unchecked;
-  `utxo-index verify` prints how many index coins are P2PK.
-- CI now runs the balance-index live tests against real regtest nodes: the
-  pinned Bitcoin Core image, and Litecoin, Bitcoin Cash and Dogecoin built from
-  `build/bitcoin-family`. Litecoin and Bitcoin Cash also check the bench host
-  (validate, resolve and scan) against the node's own `scantxoutset`, so a scan
-  check that a real node rejects, as v1.42.0 did for Bitcoin Cash, fails CI
-  before release. A new Bitcoin Cash test seeds from a chainstate copy,
-  follows new blocks and compares with `scantxoutset`, CashTokens included.
-  A job fails if a required test skips, and a Dependabot bump of the Bitcoin
-  image now runs it before merge.
-- Documented that an address wallet on Litecoin, Bitcoin Cash, Dogecoin and
-  Bitcoin did not count coins paid directly to its public key (P2PK, common in
-  mining payouts; issue 494). Fixed in this release, see Fixed.
-- CI now runs the real Monero 0.18.5.4 daemon on regtest with two
-  `monero-wallet-rpc` services: it mines to a known address, adds that address
-  as a view-only watch wallet, imports key images, checks the verified balance,
-  and mines blocks between refreshes. The job fails if the test is skipped. The
-  wallet service needs `allow-mismatched-daemon-version` for regtest, which
-  production does not use.
-- The native-node CI job now logs the optional status fields each chain serves
-  and fails if Monero (mempool), Tari (connections, mempool) or Zcash (fees,
-  connections) stops reporting its required fields as available. A separate
-  check proves a renamed field is caught. Monero's fee estimate is checked on
-  the regtest daemon instead: the mainnet node in this job never syncs past the
-  2021 hard fork, before which monerod returns no fee tiers.
-- The docs now say what happens to alerts while Tor is down. Healthchecks.io
-  alerts you about the outage, and Telegram alerts that could not be sent are
-  retried or sent once Tor is back, except for a node that went down and came
-  back entirely within the outage. They also say that a program on the host
-  that binds the LAN address outside Docker needs `net.ipv4.ip_nonlocal_bind`
-  to start before the address exists after a power cut.
-- The Tari wallet gRPC probe can now wait for the dashboard's balance
-  conditions (online, initial validation done, scanned height within two blocks
-  of the node) and assert the balance total, and `docs/releasing.md` describes
-  this as a pre-release check against a funded watch wallet.
-- `docs/operations.md` records a reboot test without a LAN address at start
-  (1.42.2 from APT on Ubuntu 24.04): every container started, and the
-  dashboard answered after DHCP returned, with nothing done by hand. A forced
-  failed start of Tor on the same host was recreated by the host helper.
-
-### Fixed
 
 - A node that stops answering RPC while its container keeps running now counts
   as busy, not down: the event log records `🟡 node busy` after 3 minutes and
@@ -218,8 +146,78 @@ All notable changes to this project are documented here. Format follows
 
 ### Added
 
+- Activating, starting or installing a node now warns when the host has less
+  free memory or idle CPU than the node is expected to need, since bringing it
+  up anyway can make it and other nodes unstable. The dialog compares the
+  node's budget with what the host has free right now: 4 GiB and 2 CPUs for an
+  install, a node that has not synced, or a node last seen over 2 hours ago,
+  and its configured steady caps otherwise, plus the wallet sidecar's real
+  limit (1 GiB for Monero, 512 MiB for Tari, 0.5 CPU each). Bitcoin and
+  Monero now report their configured caps too. The warning is advisory: the
+  buttons stay enabled. `stack up` and `stack apply` print one advisory line
+  when the selected nodes' sync budgets exceed the memory Docker reports,
+  except on boot starts; the line goes to stderr.
+- A balance-index seed now waits, with a reason, when the host has under
+  512 MiB of memory available (rechecked every 30 seconds) or the dashboard's
+  memory limit is under 512 MiB. An unreadable memory figure no longer blocks
+  a seed, and the index bar shows why a waiting reseed has not started.
+
 - `scripts/measure-block-latency.sh --chain` measures block-to-balance latency
   for Litecoin, Bitcoin Cash and Dogecoin as well as Bitcoin.
+
+### Changed
+
+- `node-manager utxo-index bench --chain dogecoin` now runs the index lookup
+  bench for Dogecoin. The command line refused it, although the dashboard
+  already set up a bench for every indexed chain. Wallets are `addr(<address>)`
+  keys, as for Bitcoin Cash. `--scan` is still refused, with a message that
+  Dogecoin Core 1.14.9 has no `scantxoutset` and that
+  `utxo-index verify --chain dogecoin` is the full check; the dashboard refuses
+  a Dogecoin scan too.
+- `utxo-index bench --scan` compares the scan with the index's coins like for
+  like: P2PK coins count when the wallet is a `pk()` or `combo()` descriptor and
+  are otherwise listed separately and confirmed with the node's `gettxout`, where
+  a coin spent after the compared block is reported, not failed, and coins
+  past the first 2,000 are reported as unchecked;
+  `utxo-index verify` prints how many index coins are P2PK.
+- CI now runs the balance-index live tests against real regtest nodes: the
+  pinned Bitcoin Core image, and Litecoin, Bitcoin Cash and Dogecoin built from
+  `build/bitcoin-family`. Litecoin and Bitcoin Cash also check the bench host
+  (validate, resolve and scan) against the node's own `scantxoutset`, so a scan
+  check that a real node rejects, as v1.42.0 did for Bitcoin Cash, fails CI
+  before release. A new Bitcoin Cash test seeds from a chainstate copy,
+  follows new blocks and compares with `scantxoutset`, CashTokens included.
+  A job fails if a required test skips, and a Dependabot bump of the Bitcoin
+  image now runs it before merge.
+- Documented that an address wallet on Litecoin, Bitcoin Cash, Dogecoin and
+  Bitcoin did not count coins paid directly to its public key (P2PK, common in
+  mining payouts; issue 494). Fixed in this release, see Fixed.
+- CI now runs the real Monero 0.18.5.4 daemon on regtest with two
+  `monero-wallet-rpc` services: it mines to a known address, adds that address
+  as a view-only watch wallet, imports key images, checks the verified balance,
+  and mines blocks between refreshes. The job fails if the test is skipped. The
+  wallet service needs `allow-mismatched-daemon-version` for regtest, which
+  production does not use.
+- The native-node CI job now logs the optional status fields each chain serves
+  and fails if Monero (mempool), Tari (connections, mempool) or Zcash (fees,
+  connections) stops reporting its required fields as available. A separate
+  check proves a renamed field is caught. Monero's fee estimate is checked on
+  the regtest daemon instead: the mainnet node in this job never syncs past the
+  2021 hard fork, before which monerod returns no fee tiers.
+- The docs now say what happens to alerts while Tor is down. Healthchecks.io
+  alerts you about the outage, and Telegram alerts that could not be sent are
+  retried or sent once Tor is back, except for a node that went down and came
+  back entirely within the outage. They also say that a program on the host
+  that binds the LAN address outside Docker needs `net.ipv4.ip_nonlocal_bind`
+  to start before the address exists after a power cut.
+- The Tari wallet gRPC probe can now wait for the dashboard's balance
+  conditions (online, initial validation done, scanned height within two blocks
+  of the node) and assert the balance total, and `docs/releasing.md` describes
+  this as a pre-release check against a funded watch wallet.
+- `docs/operations.md` records a reboot test without a LAN address at start
+  (1.42.2 from APT on Ubuntu 24.04): every container started, and the
+  dashboard answered after DHCP returned, with nothing done by hand. A forced
+  failed start of Tor on the same host was recreated by the host helper.
 
 ## [1.42.2] - 2026-11-25
 
@@ -2559,7 +2557,8 @@ First tagged release.
 - Tor data directory group ownership (`tor:root` → `tor:tor`) so the
   bitcoin container can read the control-auth cookie via gid 101.
 
-[Unreleased]: https://github.com/VijitSingh97/node-manager/compare/v1.42.2...HEAD
+[Unreleased]: https://github.com/VijitSingh97/node-manager/compare/v1.43.0...HEAD
+[1.43.0]: https://github.com/VijitSingh97/node-manager/compare/v1.42.2...v1.43.0
 [1.42.2]: https://github.com/VijitSingh97/node-manager/compare/v1.42.1...v1.42.2
 [1.42.1]: https://github.com/VijitSingh97/node-manager/compare/v1.42.0...v1.42.1
 [1.42.0]: https://github.com/VijitSingh97/node-manager/compare/v1.41.0...v1.42.0
