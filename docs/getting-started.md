@@ -200,8 +200,9 @@ Run `node-manager init` for Homebrew, `sudo node-manager init` for APT, or
 2. Chooses an IPv4 address on your private LAN, with localhost as a fallback,
    and prints the actual dashboard URL. Homebrew uses port 8080; APT/source use 80.
 3. Generates and persists one 32-character dashboard password and keeps every
-   node LAN interface closed. The `init` output prints the dashboard login once;
-   later applies do not rotate it. Configure rejects missing or empty dashboard
+   node LAN interface closed. `init` prints where the password is saved
+   (`dashboard.password` in `config.json`), never the password itself; later
+   applies do not rotate it. Configure rejects missing or empty dashboard
    passwords. Node RPC passwords are
    generated separately with username `admin` and retained on later applies.
 4. Downloads missing versioned container images and starts the application.

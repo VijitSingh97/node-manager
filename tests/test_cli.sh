@@ -257,14 +257,16 @@ grep -q '^BITCOIN_PRUNE=10000$' "$wizard/.env" || fail "init did not default to 
 grep -q '^COMPOSE_PROFILES=bitcoin$' "$wizard/.env" || fail "init enabled extra nodes"
 grep -q '^BITCOIN_RPC_EXPOSE=0$' "$wizard/.env" || fail "init exposed Bitcoin RPC"
 [ -f "$wizard/.approved-config.json" ] || fail "init did not approve its config"
-grep -q "Dashboard — username: admin  password: $dashboard_password" "$tmp/wizard-init.log" || fail "init did not print the generated dashboard credential"
-grep -q 'Bitcoin RPC — username: admin  password:' "$tmp/wizard-init.log" || fail "init did not print the selected node credentials"
+grep -Fq "Dashboard — username: admin; the generated password is dashboard.password in $wizard/config.json" "$tmp/wizard-init.log" || fail "init did not say where the generated dashboard password is"
+grep -q 'Bitcoin RPC — Show password' "$tmp/wizard-init.log" || fail "init did not say where the selected node credentials are"
+assert_no_secrets "$tmp/wizard-init.log" "$wizard/config.json" "$wizard/.env" "init"
 bad_init="$tmp/bad-init"
 mkdir "$bad_init"
 cp stack configure.sh "$bad_init/"
 printf '{"bitcoin":{"enabled":true},"dashboard":{"password":"short"}}\n' >"$bad_init/config.json"
 printf 'DASHBOARD_PASSWORD=previouspassword1234\n' >"$bad_init/.env"
 (cd "$bad_init" && HOME="$tmp" PATH="$stub:$PATH" ./stack init >"$tmp/bad-init.log" 2>&1) && fail "init accepted an invalid configuration"
+assert_no_secrets "$tmp/bad-init.log" "$bad_init/config.json" "$bad_init/.env" "rejected init"
 [ -z "$(find "$bad_init" -name '*.before-init.*')" ] || fail "failed init left temporary copies of .env behind"
 grep -qx 'DASHBOARD_PASSWORD=previouspassword1234' "$bad_init/.env" || fail "failed init changed the previous .env"
 bad_fresh="$tmp/bad-fresh-init"
@@ -287,7 +289,7 @@ rm -f "$FAKE_LOG"
 cat >"$wizard_loaded/config.json" <<'EOF'
 {"bitcoin":{"enabled":false},"monero":{"enabled":true,"data_dir":"./custom-monero","node_password":"moneropassword1234567890123456"},"dashboard":{"password":"customdashboardpassword","bind_ip":"192.168.1.118"}}
 EOF
-(cd "$wizard_loaded" && HOME="$tmp" PATH="$stub:$PATH" ./stack init >"$tmp/wizard-loaded.log")
+(cd "$wizard_loaded" && HOME="$tmp" PATH="$stub:$PATH" ./stack init >"$tmp/wizard-loaded.log" 2>&1)
 grep -q 'docker compose .* pull' "$FAKE_LOG" && fail "init pulled images that were already local"
 grep -q 'docker compose .* up -d --pull never --no-build' "$FAKE_LOG" || fail "init did not start local images"
 [ "$(jq -r '.monero.data_dir' "$wizard_loaded/config.json")" = ./custom-monero ] || fail "init replaced a preseeded data path"
@@ -295,7 +297,9 @@ grep -q 'docker compose .* up -d --pull never --no-build' "$FAKE_LOG" || fail "i
 grep -q '^COMPOSE_PROFILES=monero$' "$wizard_loaded/.env" || fail "init replaced a preseeded node selection"
 grep -q '^DASHBOARD_PASSWORD=customdashboardpassword$' "$wizard_loaded/.env" || fail "init replaced a preseeded dashboard password"
 grep -q 'Dashboard password — use the saved login' "$tmp/wizard-loaded.log" || fail "init did not avoid replaying the preset dashboard credential"
-grep -q 'Monero RPC — username: admin  password: moneropassword1234567890123456' "$tmp/wizard-loaded.log" || fail "init did not print the selected fixture node credential"
+grep -q 'Monero RPC — Show password' "$tmp/wizard-loaded.log" || fail "init did not say where the selected fixture node credential is"
+grep -q 'Generated' "$tmp/wizard-loaded.log" && fail "init called preseeded credentials generated"
+assert_no_secrets "$tmp/wizard-loaded.log" "$wizard_loaded/config.json" "$wizard_loaded/.env" "init with a preseeded config"
 loaded_config=$(shasum -a 256 "$wizard_loaded/config.json" | cut -d' ' -f1)
 (cd "$wizard_loaded" && HOME="$tmp" PATH="$stub:$PATH" ./stack init >/dev/null)
 [ "$(shasum -a 256 "$wizard_loaded/config.json" | cut -d' ' -f1)" = "$loaded_config" ] || fail "repeated init changed a preseeded config"
@@ -307,8 +311,9 @@ printf '1.2.3\n' >"$wizard_failed/VERSION"
 rm -f "$FAKE_LOG"
 rm -f "$FAKE_IMAGES_READY"
 (cd "$wizard_failed" &&
-  BITCOIN_STACK_DEFAULT_BIND_IP=192.168.1.116 FAKE_IMAGES_MISSING=1 FAKE_PULL_FAIL=1 HOME="$tmp" PATH="$stub:$PATH" ./stack init >/dev/null 2>&1) &&
+  BITCOIN_STACK_DEFAULT_BIND_IP=192.168.1.116 FAKE_IMAGES_MISSING=1 FAKE_PULL_FAIL=1 HOME="$tmp" PATH="$stub:$PATH" ./stack init >"$tmp/pull-fail.log" 2>&1) &&
   fail "init ignored a missing-image pull failure"
+assert_no_secrets "$tmp/pull-fail.log" "$wizard_failed/config.json" "$wizard_failed/.env" "init after a failed pull"
 grep -q 'docker compose .* pull --policy missing' "$FAKE_LOG" || fail "init failure did not attempt a missing-only pull"
 grep -q 'docker compose .* up -d' "$FAKE_LOG" && fail "init started after a failed pull"
 
@@ -321,8 +326,8 @@ printf '1.2.3\n' >"$wizard_no_docker/VERSION"
   fail "init succeeded while Docker was unavailable"
 [ -f "$wizard_no_docker/config.json" ] || fail "init discarded its config when Docker was unavailable"
 [ "$(jq -r '.dashboard.password | length' "$wizard_no_docker/config.json")" = 32 ] || fail "no-Docker init did not persist its generated dashboard password"
-no_docker_password=$(jq -r '.dashboard.password' "$wizard_no_docker/config.json")
-grep -Fq "Dashboard — username: admin  password: $no_docker_password" "$tmp/no-docker.log" || fail "failed first init concealed the generated dashboard login"
+grep -Fq "the generated password is dashboard.password in $wizard_no_docker/config.json" "$tmp/no-docker.log" || fail "failed first init did not say where the generated dashboard login is"
+assert_no_secrets "$tmp/no-docker.log" "$wizard_no_docker/config.json" "$wizard_no_docker/.env" "failed first init"
 [ ! -f "$wizard_no_docker/.approved-config.json" ] || fail "init approved a config that was not started"
 [ ! -f "$wizard_no_docker/.env" ] || fail "init without Docker kept a rendered .env that was not there before"
 [ -z "$(find "$wizard_no_docker" -name '*.before-*')" ] || fail "init without Docker left temporary copies behind"
