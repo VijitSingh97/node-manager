@@ -457,7 +457,35 @@ function renderPanel(panel) {
   panel.hidden = false;
 }
 
+const MINIMIZED_KEY = "nodeManagerUsageMinimized";
+
+function setMinimized(panel, minimized) {
+  panel.toggleAttribute("data-minimized", minimized);
+  const button = panel.querySelector("[data-host-minimize]");
+  if (!button) return;
+  button.textContent = minimized ? "+" : "–";
+  button.title = minimized ? "Restore" : "Minimize";
+  button.setAttribute("aria-expanded", String(!minimized));
+}
+
+function wireControls(panel) {
+  let minimized = false;
+  try { minimized = localStorage.getItem(MINIMIZED_KEY) === "1"; } catch {}
+  setMinimized(panel, minimized);
+  panel.querySelector("[data-host-minimize]")?.addEventListener("click", () => {
+    const next = !panel.hasAttribute("data-minimized");
+    setMinimized(panel, next);
+    try { localStorage.setItem(MINIMIZED_KEY, next ? "1" : "0"); } catch {}
+  });
+  panel.querySelector("[data-host-close]")?.addEventListener("click", () => {
+    document.dispatchEvent(new CustomEvent("computer-stats-close"));
+    document.getElementById("settings-open")?.focus();
+  });
+}
+
 if (typeof window !== "undefined" && typeof document !== "undefined") {
+  const panel = document.getElementById("host-stats");
+  if (panel) wireControls(panel);
   window.addEventListener("host-stats-data", (event) => {
     host = event.detail || null;
     render();

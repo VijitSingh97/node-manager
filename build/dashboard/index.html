@@ -320,6 +320,11 @@
   <aside id="update-notice" class="update-notice update-notice-global" role="status"{{if not .UpdateNote}} hidden{{end}}>{{if .UpdateNote}}<strong>🆕 {{.UpdateNote}}</strong> <a href="https://github.com/VijitSingh97/node-manager#updating" target="_blank" rel="noopener noreferrer">How to update</a>{{end}}</aside>
   <main id="node-overview" class="node-overview" aria-label="Choose a node">
     <div id="host-stats" class="host-stats" hidden>
+      <div class="host-stats-head">
+        <button type="button" class="host-stats-control" data-host-close aria-label="Close Node Manager usage" title="Close (turn it on again in Settings, Appearance)">×</button>
+        <button type="button" class="host-stats-control" data-host-minimize aria-expanded="true" aria-label="Node Manager usage" title="Minimize">–</button>
+        <span class="host-stats-title">Node Manager usage</span>
+      </div>
       <div class="host-stats-health" data-host-health role="group" aria-label="Host vitals" hidden></div>
       <p class="host-stats-line" data-host-line></p>
       <div class="host-stats-disk" data-host-disk></div>

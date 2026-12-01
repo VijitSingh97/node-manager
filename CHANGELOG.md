@@ -6,6 +6,22 @@ All notable changes to this project are documented here. Format follows
 
 ## [Unreleased]
 
+### Changed
+
+- <a id="usage-panel-controls"></a>The Node Manager usage panel has a minimize
+  (–) and a close (×) button at its top left. Minimize shrinks it to a "Node
+  Manager usage" bar, kept in that browser; close turns **Node Manager usage**
+  off in Settings, where it can be turned on again.
+- <a id="towers-active-middle"></a>Active nodes' towers now take the middle of
+  the node set, with deactivated towers around them. Within each group a syncing
+  tower still takes the front so it stays visible.
+
+### Fixed
+
+- <a id="usage-panel-above-towers"></a>A tower label could draw over the Node
+  Manager usage panel, because each tower button's stacking order is its screen
+  height and the panel sat at 5 in the same layer. The panel now stays on top.
+
 ## [1.43.1] - 2026-11-30
 
 ### Security

@@ -284,14 +284,22 @@ export function placeOverviewNodes(ids, layout) {
   return Object.fromEntries(ids.map((node, index) => [node, slots[index]]));
 }
 
-export function assignOverviewSlots(ids, progress, layout) {
+export function assignOverviewSlots(ids, progress, layout, active = () => true) {
   const nodeRank = (node) => {
     const index = NODE_IDS.indexOf(node);
     return index < 0 ? NODE_IDS.length : index;
   };
   const nodes = [...ids].sort((a, b) =>
     (progress[a] ?? 0) - (progress[b] ?? 0) || nodeRank(a) - nodeRank(b));
-  return placeOverviewNodes(nodes, layout);
+  const lit = nodes.filter((node) => active(node));
+  if (lit.length === 0 || lit.length === nodes.length) return placeOverviewNodes(nodes, layout);
+  const slots = overviewSlots(layout);
+  const cx = layout.contentWidth / 2;
+  const cy = slots.reduce((sum, slot) => sum + slot.y, 0) / slots.length;
+  const central = new Set([...slots].sort((a, b) => Math.hypot(a.x - cx, a.y - cy) - Math.hypot(b.x - cx, b.y - cy)).slice(0, lit.length));
+  const queues = { lit: [...lit], dim: nodes.filter((node) => !active(node)) };
+  // Keys follow slot order so placeOverviewNodes(Object.keys(...)) reproduces this assignment.
+  return Object.fromEntries(slots.map((slot) => [(central.has(slot) ? queues.lit : queues.dim).shift(), slot]));
 }
 
 if (typeof document !== "undefined") {
@@ -512,7 +520,7 @@ if (typeof document !== "undefined") {
       }
       const sameNodes = overviewOrder.length === ids.length && overviewOrder.every((node) => ids.includes(node));
       if (overviewOrder.length === 0 || (!selected && scene.progress === 0)) {
-        const assignment = assignOverviewSlots(ids, knownProgress, layout);
+        const assignment = assignOverviewSlots(ids, knownProgress, layout, activeNode);
         overviewOrder = Object.keys(assignment);
       } else if (!sameNodes) {
         overviewOrder = overviewOrder.filter((node) => ids.includes(node));
