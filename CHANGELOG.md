@@ -6,6 +6,8 @@ All notable changes to this project are documented here. Format follows
 
 ## [Unreleased]
 
+## [1.44.0] - 2026-12-01
+
 ### Changed
 
 - <a id="usage-panel-controls"></a>The Node Manager usage panel has a minimize
@@ -15,6 +17,7 @@ All notable changes to this project are documented here. Format follows
 - <a id="towers-active-middle"></a>Active nodes' towers now take the middle of
   the node set, with deactivated towers around them. Within each group a syncing
   tower still takes the front so it stays visible.
+- Zcash runs Zakura 1.9.0 (from 1.8.9).
 
 ### Fixed
 
@@ -2605,7 +2608,8 @@ First tagged release.
 - Tor data directory group ownership (`tor:root` → `tor:tor`) so the
   bitcoin container can read the control-auth cookie via gid 101.
 
-[Unreleased]: https://github.com/VijitSingh97/node-manager/compare/v1.43.1...HEAD
+[Unreleased]: https://github.com/VijitSingh97/node-manager/compare/v1.44.0...HEAD
+[1.44.0]: https://github.com/VijitSingh97/node-manager/compare/v1.43.1...v1.44.0
 [1.43.1]: https://github.com/VijitSingh97/node-manager/compare/v1.43.0...v1.43.1
 [1.43.0]: https://github.com/VijitSingh97/node-manager/compare/v1.42.2...v1.43.0
 [1.42.2]: https://github.com/VijitSingh97/node-manager/compare/v1.42.1...v1.42.2
