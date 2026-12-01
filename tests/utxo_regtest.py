@@ -62,7 +62,8 @@ class Node:
         text = out.stdout.strip()
         try:
             return json.loads(text, parse_float=Decimal)
-        except ValueError:
+        # A bare block hash such as 7e1234567890123456789... parses as a number whose exponent Decimal rejects.
+        except (ValueError, ArithmeticError):
             return text
 
     def dump(self, outdir, name):
