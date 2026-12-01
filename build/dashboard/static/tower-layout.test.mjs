@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { assignOverviewSlots, overviewLayout } from "./tower.js";
+import { assignOverviewSlots, overviewLayout, placeOverviewNodes } from "./tower.js";
 
 test("shorter syncing towers take the foreground slots", () => {
   const ids = ["bitcoin", "monero", "tari", "litecoin", "dogecoin", "bitcoincash", "zcash"];
@@ -41,3 +41,30 @@ for (const [width, count] of [[872, 6], [1840, 7]]) {
     }
   });
 }
+
+for (const [width, count] of [[1840, 6], [1840, 7], [872, 6], [600, 7]]) {
+  test(`active towers take the slots nearest the middle of ${count} towers at ${width}px`, () => {
+    const ids = ["bitcoin", "monero", "tari", "litecoin", "dogecoin", "bitcoincash", "zcash"].slice(0, count);
+    const lit = new Set(["monero", "tari"]);
+    const layout = overviewLayout(width, count, 960);
+    const assignment = assignOverviewSlots(ids, { bitcoin: 100, monero: 100, tari: 40 }, layout, (node) => lit.has(node));
+    const cx = layout.contentWidth / 2;
+    const cy = Object.values(assignment).reduce((sum, slot) => sum + slot.y, 0) / count;
+    const distance = (node) => Math.hypot(assignment[node].x - cx, assignment[node].y - cy);
+    const outer = Math.min(...ids.filter((node) => !lit.has(node)).map(distance));
+    for (const node of lit) assert.ok(distance(node) <= outer, `${node} is not among the central slots`);
+    assert.equal(new Set(Object.values(assignment).map(({ x, y }) => `${x}:${y}`)).size, count);
+    assert.ok(assignment.tari.y >= assignment.monero.y, "the less synced active tower keeps the front of the central slots");
+    const replayed = placeOverviewNodes(Object.keys(assignment), layout);
+    for (const node of ids) assert.deepEqual(replayed[node], assignment[node], `${node} moves when the kept order is replayed`);
+  });
+}
+
+test("all active or all deactivated keeps the sync-progress layout", () => {
+  const ids = ["bitcoin", "monero", "tari", "litecoin", "dogecoin", "bitcoincash"];
+  const progress = { bitcoin: 100, monero: 62, tari: 33, litecoin: 82, dogecoin: 48, bitcoincash: 94 };
+  const layout = overviewLayout(1840, ids.length, 960);
+  const plain = assignOverviewSlots(ids, progress, layout);
+  assert.deepEqual(assignOverviewSlots(ids, progress, layout, () => true), plain);
+  assert.deepEqual(assignOverviewSlots(ids, progress, layout, () => false), plain);
+});

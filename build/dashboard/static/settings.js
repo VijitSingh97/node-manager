@@ -1328,6 +1328,15 @@ if (typeof document !== "undefined") {
     updateInputs();
     status.textContent = "Defaults filled in. Save applies them; Cancel keeps your current settings.";
   });
+  document.addEventListener("computer-stats-close", async () => {
+    const shown = document.body.dataset.computerStats === "1";
+    document.body.dataset.computerStats = "0";
+    try {
+      render(await requestSettings("global", "POST", { computer_stats: false }));
+    } catch {
+      document.body.dataset.computerStats = shown ? "1" : "0";
+    }
+  });
   fetch("/api/settings?scope=appearance")
     .then((response) => response.ok ? response.json() : Promise.reject())
     .then(applyAppearance)

@@ -79,7 +79,10 @@ shows recent probe output when diagnosing.
 
 With **Node Manager usage** ticked in Settings, the usage panel at the top left
 shows the host's temperature, fan speed, uptime and network rate as four tiles
-above the disk bars. On APT installs (amd64 and arm64) the small
+above the disk bars. The panel stays above the towers. Its **–** button shrinks
+it to a "Node Manager usage" bar (**+** restores it; the choice is kept in that
+browser), and its **×** button closes it by turning **Node Manager usage** off
+in Settings, where you can turn it on again. On APT installs (amd64 and arm64) the small
 `node-manager-hostd` helper writes them every 10 seconds. New installs and
 upgrades get it as a recommended package. If `dpkg -s node-manager-hostd` says
 it is missing, install it with `sudo apt install node-manager-hostd`. Elsewhere, and whenever the helper

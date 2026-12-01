@@ -501,9 +501,11 @@ survives restarts. Empty nodes keep a clickable name until their first block app
 With labels enabled, each tower shows its coin price and
 the next block number above it. Installed towers arrange themselves to fit the
 screen and build upward in cube layers with each node's sync progress.
-Shorter syncing towers take foreground positions to keep each node visible. The
-bases continue below the screen; a temporary connection failure keeps the last
-known height. Deactivated nodes remain visible in grey.
+Active nodes take the positions nearest the middle of the set and deactivated
+nodes the positions around them. Within each group, shorter syncing towers take
+foreground positions to keep each node visible. The bases continue below the
+screen; a temporary connection failure keeps the last known height. Deactivated
+nodes remain visible in grey.
 **Default currency** starts at USD and applies to those prices and to a panel
 when opened. Panel currency selectors can still change the current view.
 A coin worth less than one unit of that currency is priced per the smallest
