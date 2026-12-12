@@ -6,7 +6,7 @@ toolchain go1.27.4
 
 require (
 	github.com/cockroachdb/pebble v1.1.5
-	golang.org/x/net v0.63.0
+	golang.org/x/net v0.64.0
 	google.golang.org/grpc v1.85.0
 	google.golang.org/protobuf v1.36.12
 )
