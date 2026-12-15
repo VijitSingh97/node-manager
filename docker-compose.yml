@@ -349,7 +349,7 @@ services:
     dns: ["127.0.0.1"]
 
   zcash:
-    image: zakuracore/zakura:1.9.0@sha256:b866f34987aac997fcce522a91a6ab11cf92c8e5075cf64f222c648344c4d20e
+    image: zakuracore/zakura:1.9.3@sha256:4a83b6701f6ac655bd09ee8ab051814638680da807a66148e4193c6d02e3ab00
     profiles: ["zcash"]
     labels:
       - "io.node-starter-stack.resource-profile=${ZCASH_RESOURCE_PROFILE:-off}"
